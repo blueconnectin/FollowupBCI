@@ -1,16 +1,19 @@
 'use strict';
 
-const syncEndpoint = 'https://followup-bci-sync.woollycabin514.chatgpt.site';
+const syncEndpoint = supabaseProjectUrl
+  ? new URL('/functions/v1/followup-sync', supabaseProjectUrl).href
+  : '';
 let connection = {token: '', pending: []};
 let syncing = false;
 let revisionSeen = -1;
 
 async function syncRequest(path, {key = connection.token, method = 'GET', payload} = {}) {
+  if (!syncEndpoint) throw new Error('Sinkronisasi belum dikonfigurasi.');
   const response = await fetch(syncEndpoint + path, {
     method,
     cache: 'no-store',
     headers: {
-      ...(key ? {Authorization: 'Bearer ' + key} : {}),
+      ...(key ? {'X-Followup-Key': key} : {}),
       ...(payload ? {'Content-Type': 'application/json'} : {})
     },
     body: payload ? JSON.stringify(payload) : undefined,
@@ -83,7 +86,7 @@ async function synchronize() {
     if (connection.needsMerge) {
       const merged = importRows(customers, true, snapshot.customers);
       const initial = delta(snapshot.customers, merged, officers);
-      const link = {token, pending: [initial]};
+      const link = {...connection, pending: [initial], needsMerge: false};
       writeCache(customers, officers, activeOfficer, link);
       connection = link;
     }
@@ -111,7 +114,7 @@ async function synchronize() {
     showSync(connection.pending.length ? 'Perubahan menunggu sinkronisasi' : 'Tersinkron dengan tim');
   } catch (error) {
     if (connection.token !== token) return;
-    if (error.status === 401) showSync('Akses perangkat dicabut. Putuskan koneksi untuk memasukkan kode baru.');
+    if (error.status === 401) showSync('Akses dicabut. Buka tautan tim terbaru dari pengelola.');
     else if (error.status === 409) showSync('Data tim berubah. Sinkronisasi akan dicoba lagi.');
     else if (error.status === 400 || error.status === 413) showSync(error.message + ' Unduh cadangan untuk menyimpan perubahan lokal.');
     else showSync('Koneksi terputus. Perubahan lokal akan dikirim saat tersambung.');
@@ -120,7 +123,40 @@ async function synchronize() {
   }
 }
 
+async function openTeamLink() {
+  const token = new URLSearchParams(location.hash.slice(1)).get('tim');
+  if (!token) return;
+  if (!/^[a-f0-9]{64}$/.test(token)) {
+    byId('sync-status').closest('details').open = true;
+    showSync('Tautan tim tidak valid.');
+    return;
+  }
+
+  try {
+    if (connection.token !== token) {
+      await syncRequest('/state', {key:token});
+      const link = {token, endpoint:syncEndpoint, pending:[], needsMerge:true};
+      writeCache(customers, officers, activeOfficer, link);
+      connection = link;
+      revisionSeen = -1;
+    }
+    history.replaceState(null, '', location.pathname + location.search);
+    showSync('Menghubungkan ke data tim…');
+    await synchronize();
+  } catch (error) {
+    byId('sync-status').closest('details').open = true;
+    showSync(error.status === 401
+      ? 'Tautan tim dicabut. Minta tautan terbaru dari pengelola.'
+      : 'Tautan tim belum dapat dibuka. Periksa koneksi lalu muat ulang halaman.');
+  }
+}
+
 function initSync() {
+  if (!syncEndpoint) {
+    showSync('Sinkronisasi belum dikonfigurasi');
+    byId('pair-form').hidden = true;
+    return;
+  }
   showSync(connection.token ? 'Menghubungkan ke data tim…' : 'Mode lokal • data tersimpan di browser ini');
   byId('pair-form').addEventListener('submit', async event => {
     event.preventDefault();
@@ -130,7 +166,7 @@ function initSync() {
     button.disabled = true;
     try {
       const {token} = await syncRequest('/pair', {key: '', method: 'POST', payload: {code}});
-      const link = {token, pending: [], needsMerge: true};
+      const link = {token, endpoint: syncEndpoint, pending: [], needsMerge: true};
       writeCache(customers, officers, activeOfficer, link);
       connection = link;
       form.reset();
@@ -159,5 +195,6 @@ function initSync() {
   window.addEventListener('online', synchronize);
   document.addEventListener('visibilitychange', synchronize);
   setInterval(synchronize, 5000);
-  synchronize();
+  if (new URLSearchParams(location.hash.slice(1)).has('tim')) openTeamLink();
+  else synchronize();
 }
