@@ -23,6 +23,8 @@ let customers = [];
 let officers = [...defaultOfficers];
 let activeOfficer = '';
 let page = 0;
+let workTab = 'all';
+let editingId = '';
 let storageAvailable = true;
 let noticeTimer;
 
@@ -191,6 +193,8 @@ function renderSummary(counts) {
     label.textContent = status || 'Total pelanggan';
     tile.append(count, label);
     tile.addEventListener('click', () => {
+      workTab = 'all';
+      showView('customers');
       setStatusFilter(status);
       jumpToCustomers();
     });
@@ -256,50 +260,8 @@ function makeCard(customer, phoneCounts) {
     chat.removeAttribute('target');
   }
 
-  const officer = card.querySelector('.officer');
-  officer.setAttribute('aria-label', 'Petugas follow-up ' + name);
-  fillOfficerPicker(officer, customer.officer ?? '', 'Belum ditetapkan');
-  officer.addEventListener('change', () => {
-    if (!updateCustomer(customer, {officer: officer.value}, 'Petugas pelanggan tersimpan.', officer.value || activeOfficer)) {
-      officer.value = customer.officer ?? '';
-      return;
-    }
-    customer = customers.find(c => c.id === customer.id);
-    renderActiveOfficer();
-    updateCardMeta(card, customer);
-  });
-
-  const status = card.querySelector('.status');
-  status.setAttribute('aria-label', 'Status follow-up ' + name);
-  status.replaceChildren(...statuses.map(value => new Option(value, value)));
-  status.value = customer.status;
-  status.addEventListener('change', () => {
-    if (!updateCustomer(customer, {status: status.value, officer: customer.officer || activeOfficer}, 'Status follow-up tersimpan.')) {
-      status.value = customer.status;
-      return;
-    }
-    customer = customers.find(c => c.id === customer.id);
-    if (filter.value) render();
-    else {
-      officer.value = customer.officer;
-      updateStatusChip(card, customer.status);
-      renderSummary(countStatuses());
-      updateCardMeta(card, customer);
-    }
-  });
-
-  const note = card.querySelector('textarea');
-  const reminder = card.querySelector('input[type=date]');
-  note.defaultValue = customer.note;
-  reminder.defaultValue = customer.reminder;
-  card.querySelector('.save').addEventListener('click', () => {
-    if (updateCustomer(customer, {note: note.value, reminder: reminder.value}, 'Catatan dan jadwal tersimpan.')) {
-      customer = customers.find(c => c.id === customer.id);
-      note.defaultValue = customer.note;
-      reminder.defaultValue = customer.reminder;
-      updateCardMeta(card, customer);
-    }
-  });
+  card.querySelector('.assigned').textContent = 'Petugas: ' + (customer.officer || 'Belum ditetapkan');
+  card.querySelector('.edit-result').addEventListener('click', () => openResult(customer.id));
   updateCardMeta(card, customer);
   return card;
 }
@@ -319,11 +281,15 @@ function render() {
     if (phone) phoneCounts.set(phone, (phoneCounts.get(phone) || 0) + 1);
   }
   const visible = customers.filter(c =>
-    (!selected || c.status === selected) &&
+    matchesWork(c) && (!selected || c.status === selected) &&
     [c.name, c.phone, c.address ?? '', c.area, normalizePhone(c.phone)].some(value => value.toLowerCase().includes(query))
   );
   byId('address-hint').hidden = !customers.some(c => c.address === undefined);
   renderSummary(countStatuses());
+  byId('stat-pending').textContent = customers.filter(c => c.status === statuses[0]).length;
+  byId('stat-today').textContent = customers.filter(dueToday).length;
+  byId('stat-installed').textContent = customers.filter(c => c.status === statuses[5]).length;
+  document.querySelectorAll('[data-work]').forEach(button => button.setAttribute('aria-pressed', button.dataset.work === workTab));
   const pages = Math.max(1, Math.ceil(visible.length / pageSize));
   page = Math.min(page, pages - 1);
   byId('count').textContent = visible.length + ' dari ' + customers.length + ' pelanggan';
@@ -353,6 +319,7 @@ filter.addEventListener('change', () => setStatusFilter(filter.value));
 search.addEventListener('input', () => { page = 0; render(); });
 byId('clear-filters').addEventListener('click', () => {
   search.value = '';
+  workTab = 'all';
   setStatusFilter('');
   search.focus();
 });
@@ -433,3 +400,79 @@ byId('backup').addEventListener('click', () => {
 renderActiveOfficer();
 render();
 initSync();
+
+function todayKey() {
+  const date = new Date();
+  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
+}
+function dueToday(customer) {
+  return Boolean(customer.reminder && customer.reminder <= todayKey() &&
+    ![statuses[3], statuses[5]].includes(customer.status));
+}
+function matchesWork(customer) {
+  if (workTab === 'today') return dueToday(customer);
+  return workTab !== 'pending' || ![statuses[3], statuses[5]].includes(customer.status);
+}
+function showView(view) {
+  for (const name of ['customers', 'summary', 'settings']) {
+    byId(name + '-view').hidden = name !== view;
+  }
+  document.querySelectorAll('[data-view]').forEach(button => button.setAttribute('aria-current', button.dataset.view === view ? 'page' : 'false'));
+}
+document.querySelectorAll('[data-view]').forEach(button => button.addEventListener('click', () => {
+  showView(button.dataset.view);
+  window.scrollTo(0, 0);
+}));
+document.querySelectorAll('[data-work]').forEach(button => button.addEventListener('click', () => {
+  workTab = button.dataset.work;
+  page = 0;
+  render();
+}));
+document.querySelectorAll('[data-quick]').forEach(button => button.addEventListener('click', () => {
+  showView('customers');
+  workTab = button.dataset.quick === 'today' ? 'today' : 'all';
+  setStatusFilter(button.dataset.quick === 'installed' ? statuses[5] : button.dataset.quick === 'pending' ? statuses[0] : '');
+  jumpToCustomers();
+}));
+function openResult(id) {
+  const customer = customers.find(c => c.id === id);
+  if (!customer) return;
+  editingId = id;
+  byId('result-name').textContent = customer.name;
+  const choices = statuses.map((status, index) => {
+    const label = document.createElement('label');
+    const radio = document.createElement('input');
+    radio.type = 'radio';
+    radio.name = 'result-status';
+    radio.value = status;
+    radio.required = true;
+    radio.checked = status === customer.status;
+    label.dataset.tone = index;
+    label.append(radio, status);
+    return label;
+  });
+  byId('result-statuses').replaceChildren(...choices);
+  fillOfficerPicker(byId('result-officer'), customer.officer || activeOfficer, 'Belum ditetapkan');
+  byId('result-note').value = customer.note;
+  byId('result-date').value = customer.reminder;
+  byId('result-dialog').showModal();
+}
+byId('close-result').addEventListener('click', () => byId('result-dialog').close());
+byId('result-form').addEventListener('submit', event => {
+  event.preventDefault();
+  const customer = customers.find(c => c.id === editingId);
+  if (!customer) return;
+  const update = {
+    status: byId('result-form').elements['result-status'].value,
+    officer: byId('result-officer').value,
+    note: byId('result-note').value,
+    reminder: byId('result-date').value
+  };
+  if (updateCustomer(customer, update, 'Hasil follow-up tersimpan.')) {
+    const y = window.scrollY;
+    byId('result-dialog').close();
+    render();
+    window.scrollTo(0, y);
+  }
+});
+showView('customers');
