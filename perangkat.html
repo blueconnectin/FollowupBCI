@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Kelola perangkat · Follow-up Starlite</title>
+<link rel="stylesheet" href="style.css?v=3">
+<script defer src="sync.js?v=2"></script>
+<script defer src="perangkat.js?v=1"></script>
+</head>
+<body>
+<header><div class="wrap brand"><span class="mark" aria-hidden="true">✦</span> Blue Connect Indonesia</div></header>
+<main class="wrap">
+<section class="workspace admin-panel">
+<a class="admin-link" href="./">Kembali ke aplikasi</a>
+<h1>Kelola perangkat</h1>
+<form id="device-form" method="post">
+<label>Kunci pengelola<input id="admin-key" type="password" autocomplete="off" required></label>
+<button id="load-devices" type="button">Lihat perangkat</button>
+<label>Nama perangkat<input id="device-label" maxlength="80" placeholder="Contoh HP Siti" required></label>
+<button type="submit">Buat kode perangkat</button>
+</form>
+<p id="device-status" role="status"></p>
+<div id="invite" hidden>
+<h2>Kode perangkat</h2>
+<code id="device-code"></code>
+<button id="copy-code" type="button">Salin kode</button>
+<p>Kode berlaku 24 jam dan hanya dapat dipakai sekali.</p>
+</div>
+<ul id="devices-list" aria-label="Daftar perangkat"></ul>
+</section>
+</main>
+</body>
+</html>

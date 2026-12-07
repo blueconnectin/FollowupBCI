@@ -169,3 +169,24 @@ textarea { resize: vertical; }
 @media (prefers-reduced-motion: reduce) {
   button, .button { transition: none; }
 }
+
+.sync-panel {
+  margin: 12px 0 20px;
+  padding: 6px 12px 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+}
+.sync-panel summary { font-weight: 700; }
+#sync-status { display: inline-block; margin-inline-start: 8px; color: var(--muted); font-weight: 500; }
+#pair-form { display: grid; max-width: 450px; gap: 8px; }
+#pair-form p { color: var(--muted); font-size: .875rem; }
+#pair-form button { justify-self: start; margin: 0; }
+.admin-link { display: inline-flex; margin-top: 10px; color: var(--blue); font-weight: 650; }
+.admin-panel { margin-block: 24px; }
+.admin-panel form { display: grid; gap: 12px; max-width: 440px; margin-block: 18px; }
+.admin-panel form button { justify-self: start; }
+#device-code { display: block; overflow-wrap: anywhere; margin-block: 8px; user-select: all; }
+#devices-list { padding-inline-start: 20px; }
+#devices-list li { padding: 6px 0; }
+#devices-list button { margin-inline-start: 8px; }

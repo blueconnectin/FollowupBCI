@@ -5,9 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Pantau follow-up pelanggan Starlite dan buka percakapan WhatsApp.">
 <title>Follow-up Starlite</title>
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 <script defer src="exceljs.min.js"></script>
-<script defer src="app.js?v=3"></script>
+<script defer src="sync.js?v=2"></script>
+<script defer src="app.js?v=4"></script>
 </head>
 <body>
 <header><div class="wrap brand"><span class="mark" aria-hidden="true">✦</span> Blue Connect Indonesia</div></header>
@@ -28,7 +29,16 @@
     <p id="progress-detail">Belum ada data pelanggan.</p>
   </div>
 </section>
-<p class="storage">Data tersimpan di browser ini. Unduh cadangan untuk pindah perangkat.</p>
+<details class="sync-panel">
+  <summary>Sinkronisasi tim <span id="sync-status" role="status"></span></summary>
+  <form id="pair-form" method="post">
+    <label>Kode perangkat<input id="pair-code" type="password" maxlength="32" minlength="32" autocomplete="off" required></label>
+    <p>Data yang sudah ada di browser ini akan digabung dengan data tim.</p>
+    <button type="submit">Hubungkan perangkat</button>
+  </form>
+  <button id="unlink" type="button" hidden>Putuskan koneksi di browser ini</button>
+  <a class="admin-link" href="perangkat.html">Kelola perangkat</a>
+</details>
 <p id="notice" role="status" hidden></p>
 <section class="overview" aria-labelledby="overview-title">
   <h2 id="overview-title">Ringkasan status</h2>

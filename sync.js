@@ -1,0 +1,163 @@
+'use strict';
+
+const syncEndpoint = 'https://followup-bci-sync.woollycabin514.chatgpt.site';
+let connection = {token: '', pending: []};
+let syncing = false;
+let revisionSeen = -1;
+
+async function syncRequest(path, {key = connection.token, method = 'GET', payload} = {}) {
+  const response = await fetch(syncEndpoint + path, {
+    method,
+    cache: 'no-store',
+    headers: {
+      ...(key ? {Authorization: 'Bearer ' + key} : {}),
+      ...(payload ? {'Content-Type': 'application/json'} : {})
+    },
+    body: payload ? JSON.stringify(payload) : undefined,
+    signal: AbortSignal.timeout(12000)
+  });
+  const data = response.status === 204 ? null : await response.json();
+  if (!response.ok) {
+    const error = new Error(data?.error || 'Layanan sinkronisasi tidak tersedia.');
+    error.status = response.status;
+    throw error;
+  }
+  return data;
+}
+
+function delta(before, after, names) {
+  const previous = new Map(before.map(row => [row.id, row]));
+  const changes = [];
+  for (const row of after) {
+    const patch = Object.fromEntries(Object.entries(row).filter(([key, value]) =>
+      key !== 'id' && value !== undefined && previous.get(row.id)?.[key] !== value
+    ));
+    if (Object.keys(patch).length) changes.push({...patch, id: row.id});
+  }
+  return {changes, officers: names};
+}
+
+function queueChanges(next, names) {
+  if (!connection.token) return connection;
+  const item = delta(customers, next, names.filter(name => !officers.includes(name)));
+  if (!item.changes.length && !item.officers.length) return connection;
+  return {...connection, pending: [...connection.pending, item]};
+}
+
+function writeCache(records, names, active, link) {
+  localStorage.setItem(storageKey, JSON.stringify({...savedData(records, names, active), connection: link}));
+}
+
+function showSync(message) {
+  byId('sync-status').textContent = message;
+  byId('pair-form').hidden = Boolean(connection.token);
+  byId('unlink').hidden = !connection.token;
+}
+
+function applyTeamState(data, link) {
+  const names = collectOfficers(data.officers, data.customers);
+  const active = names.includes(activeOfficer) ? activeOfficer : '';
+  writeCache(data.customers, names, active, link);
+  customers = data.customers;
+  officers = names;
+  activeOfficer = active;
+  connection = link;
+  renderActiveOfficer();
+  render();
+}
+
+function editingCustomer() {
+  return document.activeElement?.matches('#list input, #list textarea, #list select') ||
+    Array.from(document.querySelectorAll('#list details[open] textarea, #list details[open] input'))
+      .some(field => field.value !== field.defaultValue);
+}
+
+async function synchronize() {
+  if (!connection.token || syncing || document.hidden) return;
+  if (editingCustomer() && !connection.pending.length) return;
+  const token = connection.token;
+  syncing = true;
+  try {
+    let snapshot = await syncRequest('/state', {key: token});
+    if (connection.token !== token) return;
+    if (connection.needsMerge) {
+      const merged = importRows(customers, true, snapshot.customers);
+      const initial = delta(snapshot.customers, merged, officers);
+      const link = {token, pending: [initial]};
+      writeCache(customers, officers, activeOfficer, link);
+      connection = link;
+    }
+    const pending = connection.pending.slice();
+    if (pending.length) {
+      const changes = new Map();
+      const names = new Set();
+      for (const batch of pending) {
+        for (const row of batch.changes) changes.set(row.id, {...changes.get(row.id), ...row});
+        for (const name of batch.officers) names.add(name);
+      }
+      snapshot = await syncRequest('/state', {key: token, method: 'PATCH', payload: {
+        revision: snapshot.revision, changes: [...changes.values()], officers: [...names]
+      }});
+    }
+    if (connection.token !== token) return;
+    const link = {...connection, pending: connection.pending.slice(pending.length)};
+    if (link.pending.length || editingCustomer()) {
+      writeCache(customers, officers, activeOfficer, link);
+      connection = link;
+    } else if (snapshot.revision !== revisionSeen) {
+      applyTeamState(snapshot, link);
+      revisionSeen = snapshot.revision;
+    }
+    showSync(connection.pending.length ? 'Perubahan menunggu sinkronisasi' : 'Tersinkron dengan tim');
+  } catch (error) {
+    if (connection.token !== token) return;
+    if (error.status === 401) showSync('Akses perangkat dicabut. Putuskan koneksi untuk memasukkan kode baru.');
+    else if (error.status === 409) showSync('Data tim berubah. Sinkronisasi akan dicoba lagi.');
+    else if (error.status === 400 || error.status === 413) showSync(error.message + ' Unduh cadangan untuk menyimpan perubahan lokal.');
+    else showSync('Koneksi terputus. Perubahan lokal akan dikirim saat tersambung.');
+  } finally {
+    syncing = false;
+  }
+}
+
+function initSync() {
+  showSync(connection.token ? 'Menghubungkan ke data tim…' : 'Mode lokal • data tersimpan di browser ini');
+  byId('pair-form').addEventListener('submit', async event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const button = form.querySelector('button');
+    const code = byId('pair-code').value.trim().toLowerCase();
+    button.disabled = true;
+    try {
+      const {token} = await syncRequest('/pair', {key: '', method: 'POST', payload: {code}});
+      const link = {token, pending: [], needsMerge: true};
+      writeCache(customers, officers, activeOfficer, link);
+      connection = link;
+      form.reset();
+      showSync('Menghubungkan ke data tim…');
+      await synchronize();
+    } catch (error) {
+      showSync(error.message || 'Perangkat belum dapat dihubungkan.');
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  byId('unlink').addEventListener('click', () => {
+    if (connection.pending.length && !confirm('Masih ada perubahan lokal yang belum terkirim. Putuskan koneksi?')) return;
+    const link = {token: '', pending: []};
+    try {
+      writeCache(customers, officers, activeOfficer, link);
+      connection = link;
+      revisionSeen = -1;
+      showSync('Mode lokal • data tersimpan di browser ini');
+    } catch {
+      showSync('Koneksi tidak dapat dihapus dari penyimpanan browser.');
+    }
+  });
+
+  window.addEventListener('online', synchronize);
+  document.addEventListener('visibilitychange', synchronize);
+  setInterval(synchronize, 5000);
+  synchronize();
+}

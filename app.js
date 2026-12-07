@@ -59,6 +59,9 @@ try {
   if (stored) {
     const data = validateBackup(JSON.parse(stored));
     customers = data.customers;
+    if (typeof data.connection?.token === 'string' && Array.isArray(data.connection.pending)) {
+      connection = data.connection;
+    }
     officers = collectOfficers(data.officers ?? [], customers);
     activeOfficer = officers.includes(data.activeOfficer) ? data.activeOfficer : '';
   }
@@ -81,7 +84,9 @@ function persist(next, message, names = officers, active = activeOfficer) {
     return false;
   }
   try {
-    localStorage.setItem(storageKey, JSON.stringify(savedData(next, names, active)));
+    const link = queueChanges(next, names);
+    writeCache(next, names, active, link);
+    connection = link;
   } catch {
     notify('Perubahan gagal disimpan. Periksa ruang penyimpanan dan setelan browser.');
     return false;
@@ -90,6 +95,7 @@ function persist(next, message, names = officers, active = activeOfficer) {
   officers = names;
   activeOfficer = active;
   notify(message);
+  if (connection.pending.length) showSync('Perubahan menunggu sinkronisasi');
   return true;
 }
 
@@ -134,8 +140,8 @@ function normalizePhone(value) {
   return /^628\d{7,11}$/.test(digits) ? digits : '';
 }
 
-function importRows(incoming, fromBackup) {
-  const merged = new Map(customers.map(c => [c.id, c]));
+function importRows(incoming, fromBackup, current = customers) {
+  const merged = new Map(current.map(c => [c.id, c]));
   for (const row of incoming) {
     const existing = merged.get(row.id);
     if (!existing) {
@@ -280,11 +286,13 @@ function makeCard(customer, phoneCounts) {
 
   const note = card.querySelector('textarea');
   const reminder = card.querySelector('input[type=date]');
-  note.value = customer.note;
-  reminder.value = customer.reminder;
+  note.defaultValue = customer.note;
+  reminder.defaultValue = customer.reminder;
   card.querySelector('.save').addEventListener('click', () => {
     if (updateCustomer(customer, {note: note.value, reminder: reminder.value}, 'Catatan dan jadwal tersimpan.')) {
       customer = customers.find(c => c.id === customer.id);
+      note.defaultValue = customer.note;
+      reminder.defaultValue = customer.reminder;
       updateCardMeta(card, customer);
     }
   });
@@ -414,3 +422,4 @@ byId('backup').addEventListener('click', () => {
 
 renderActiveOfficer();
 render();
+initSync();
