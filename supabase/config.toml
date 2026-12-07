@@ -1,0 +1,4 @@
+project_id = "followup-bci"
+
+[functions.followup-sync]
+verify_jwt = false
