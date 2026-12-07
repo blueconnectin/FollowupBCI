@@ -59,7 +59,8 @@ try {
   if (stored) {
     const data = validateBackup(JSON.parse(stored));
     customers = data.customers;
-    if (typeof data.connection?.token === 'string' && Array.isArray(data.connection.pending)) {
+    if (syncEndpoint && data.connection?.endpoint === syncEndpoint &&
+        typeof data.connection.token === 'string' && Array.isArray(data.connection.pending)) {
       connection = data.connection;
     }
     officers = collectOfficers(data.officers ?? [], customers);

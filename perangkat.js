@@ -54,11 +54,19 @@ control('device-form').addEventListener('submit', async event => {
   control('device-code').textContent = '';
   try {
     const label = control('device-label').value.trim();
-    const {code} = await syncRequest('/devices', {key: adminKey(), method: 'POST', payload: {label}});
-    control('device-code').textContent = code;
+    const shared = button.value === 'team';
+    const {code, token} = await syncRequest('/devices', {key:adminKey(), method:'POST', payload:{label, shared}});
+    const link = new URL('./', location.href);
+    if (shared) link.hash = new URLSearchParams({tim:token}).toString();
+    control('invite-title').textContent = shared ? 'Tautan tim' : 'Kode perangkat';
+    control('device-code').textContent = shared ? link.href : code;
+    control('copy-code').textContent = shared ? 'Salin tautan' : 'Salin kode';
+    control('invite-help').textContent = shared
+      ? 'Bagikan hanya kepada petugas yang boleh membaca dan mengubah data pelanggan. Cabut akses untuk menonaktifkan tautan di semua perangkat.'
+      : 'Kode berlaku 24 jam dan hanya dapat dipakai sekali.';
     control('invite').hidden = false;
     control('device-label').value = '';
-    deviceMessage('Kode siap dipakai.');
+    deviceMessage(shared ? 'Tautan tim siap dipakai.' : 'Kode siap dipakai.');
     await listDevices();
   } catch (error) {
     deviceMessage(error.message);
@@ -70,8 +78,8 @@ control('device-form').addEventListener('submit', async event => {
 control('copy-code').addEventListener('click', async () => {
   try {
     await navigator.clipboard.writeText(control('device-code').textContent);
-    deviceMessage('Kode disalin.');
+    deviceMessage('Disalin.');
   } catch {
-    deviceMessage('Pilih dan salin kode yang terlihat.');
+    deviceMessage('Pilih dan salin teks yang terlihat.');
   }
 });
