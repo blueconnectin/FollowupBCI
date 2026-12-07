@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Pantau follow-up pelanggan Starlite dan buka percakapan WhatsApp.">
+<title>Follow-up Starlite</title>
+<link rel="stylesheet" href="style.css">
+<script defer src="exceljs.min.js"></script>
+<script defer src="app.js"></script>
+</head>
+<body>
+<header><div class="wrap brand"><span class="mark" aria-hidden="true">✦</span> Blue Connect Indonesia</div></header>
+<main class="wrap">
+<section class="intro">
+<div><h1>Follow-up Starlite</h1><p>Pantau hasil follow-up dan buka chat pelanggan dari satu tempat.</p></div>
+<label class="button primary" id="import-label" for="import">Impor Excel / cadangan</label>
+<input class="visually-hidden" id="import" type="file" accept=".xlsx,.json">
+</section>
+<p class="storage">Data tersimpan di browser ini. Unduh cadangan untuk pindah perangkat.</p>
+<p id="notice" role="status" hidden></p>
+<div id="summary" class="summary" aria-label="Ringkasan status"></div>
+<section class="workspace">
+<div class="section-head"><h2>Pelanggan <span id="count"></span></h2><button id="backup">Unduh cadangan</button></div>
+<div class="staff-settings">
+<label>Petugas aktif<select id="active-officer" aria-describedby="officer-help"></select></label>
+<form id="officer-form"><label>Nama petugas baru<input id="officer-name" name="officer" maxlength="80" required></label><button type="submit">Tambah</button></form>
+<p id="officer-help">Saat status diubah, petugas aktif dicatat untuk pelanggan yang belum punya petugas.</p>
+</div>
+<div class="filters">
+<label>Cari pelanggan<input id="search" type="search" placeholder="Nama, nomor, alamat, atau wilayah"></label>
+<label>Status<select id="filter"></select></label>
+</div>
+<p id="address-hint" class="storage" hidden>Impor ulang Excel asli untuk melengkapi alamat dari impor sebelumnya.</p>
+<div id="list"></div>
+<nav class="pager" id="pager" aria-label="Halaman pelanggan" hidden>
+  <button id="prev">Sebelumnya</button>
+  <label class="page-picker">Halaman <select id="page"></select></label>
+  <button id="next">Berikutnya</button>
+</nav>
+</section>
+</main>
+<template id="card">
+<article class="card">
+<div class="identity"><h3></h3><p class="phone"></p><p class="address" hidden><strong>Alamat</strong> <span></span></p><p class="area"></p><p class="duplicate" hidden>Nomor dipakai lebih dari satu entri</p></div>
+<div class="actions"><a class="button wa" target="_blank" rel="noopener noreferrer">Buka WhatsApp</a><label class="status-label">Status follow-up<select class="status"></select></label><label class="officer-label">Petugas follow-up<select class="officer"></select></label></div>
+<details><summary>Catatan dan pengingat</summary><label>Catatan<textarea rows="2" maxlength="2000"></textarea></label><label>Jadwal follow-up berikutnya<input type="date"></label><button class="save" type="button">Simpan catatan</button></details>
+<p class="meta" hidden></p>
+</article>
+</template>
+</body>
+</html>
