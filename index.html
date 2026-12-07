@@ -6,11 +6,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Pantau follow-up pelanggan Starlite dan buka percakapan WhatsApp.">
 <title>Follow-up Starlite</title>
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
 <script defer src="exceljs.min.js"></script>
 <script defer src="sync-config.js?v=1"></script>
 <script defer src="sync.js?v=6"></script>
-<script defer src="app.js?v=9"></script>
+<script defer src="app.js?v=10"></script>
 </head>
 <body>
 <main class="wrap">
@@ -19,7 +19,12 @@
 <span id="officer-help" class="visually-hidden">Dicatat untuk pelanggan yang belum mempunyai petugas.</span>
 </section>
 <p id="notice" role="status" hidden></p>
-<section id="summary-view" hidden><div class="quick-stats">
+<section id="summary-view" hidden>
+<section class="officer-overview" aria-labelledby="officer-summary-title">
+<h2 id="officer-summary-title">Pencapaian per petugas</h2>
+<p class="report-help">Status pelanggan saat ini berdasarkan petugas yang ditugaskan. Persentase menunjukkan pelanggan yang sudah ditindaklanjuti.</p>
+<div id="officer-summary"></div>
+</section><div class="quick-stats">
 <button data-quick="pending">Belum dihubungi<strong id="stat-pending">0</strong></button>
 <button data-quick="today">Hari ini<strong id="stat-today">0</strong></button>
 <button data-quick="installed">Terpasang<strong id="stat-installed">0</strong></button>

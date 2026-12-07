@@ -171,6 +171,7 @@ function setStatusFilter(value) {
 }
 
 function renderSummary(counts) {
+  renderOfficerSummary();
   const total = customers.length;
   const followedUp = total - (counts.get(statuses[0]) || 0);
   const percent = total ? Math.round(followedUp / total * 100) : 0;
@@ -575,3 +576,47 @@ byId('stat-followup').parentElement.addEventListener('click', () => {
   page = 0;
   render();
 });
+
+function renderOfficerSummary() {
+  const names = collectOfficers(officers, customers);
+  if (customers.some(customer => !customer.officer)) names.push('');
+  const cards = names.map(name => {
+    const assigned = customers.filter(customer => (customer.officer || '') === name);
+    const counts = statuses.map(status => assigned.filter(customer => customer.status === status).length);
+    const followedUp = assigned.length - counts[0];
+    const percent = assigned.length ? Math.round(followedUp / assigned.length * 100) : 0;
+    const card = document.createElement('article');
+    card.className = 'officer-report';
+    const title = document.createElement('h3');
+    title.textContent = name || 'Belum ditetapkan';
+    const caption = document.createElement('p');
+    caption.textContent = followedUp + ' dari ' + assigned.length + ' pelanggan ditindaklanjuti · ' + percent + '%';
+    const progress = document.createElement('progress');
+    progress.max = 100;
+    progress.value = percent;
+    progress.setAttribute('aria-label', 'Progres ' + (name || 'belum ditetapkan'));
+    const metrics = document.createElement('dl');
+    const values = [
+      ['Ditugaskan', assigned.length],
+      ['Sudah ditindaklanjuti', followedUp],
+      ['Belum dihubungi', counts[0]],
+      ['Belum ada jawaban', counts[1]],
+      ['Bersedia pasang', counts[2]],
+      ['Tidak bersedia', counts[3]],
+      ['Masih mikir-mikir', counts[4]],
+      ['Sudah dipasang', counts[5]]
+    ];
+    for (const [label, value] of values) {
+      const group = document.createElement('div');
+      const term = document.createElement('dt');
+      term.textContent = label;
+      const amount = document.createElement('dd');
+      amount.textContent = value;
+      group.append(term, amount);
+      metrics.append(group);
+    }
+    card.append(title, caption, progress, metrics);
+    return card;
+  });
+  byId('officer-summary').replaceChildren(...cards);
+}

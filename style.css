@@ -335,3 +335,18 @@ main.wrap { padding-top:22px; }
 .card .phone::before { content:"☎︎"; color:#142044; }
 .card .assigned::before { content:"♙"; color:#142044; }
 .card-buttons .edit-result::before { content:"✎"; color:#0750f4; font-family:Arial,sans-serif; }
+.officer-overview { margin-bottom:24px; }
+.report-help { color:var(--muted); font-size:.875rem; margin:6px 0 14px; }
+#officer-summary { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.officer-report { border:1px solid var(--line); border-radius:12px; padding:16px; min-width:0; background:#fff; }
+.officer-report h3 { font-size:1.05rem; overflow-wrap:anywhere; }
+.officer-report > p { font-size:.875rem; color:var(--muted); margin-top:6px; }
+.officer-report progress { margin-block:12px; }
+.officer-report progress::-webkit-progress-bar { background:#e5edfa; }
+.officer-report progress::-webkit-progress-value { background:#1455e8; }
+.officer-report progress::-moz-progress-bar { background:#1455e8; }
+.officer-report dl { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:0; }
+.officer-report dl > div { background:#f1f5fd; border-radius:8px; padding:8px 10px; }
+.officer-report dt { font-size:.8rem; color:#465370; }
+.officer-report dd { font-size:1.3rem; font-weight:750; margin:2px 0 0; color:#12224b; }
+@media(max-width:680px) { #officer-summary { grid-template-columns:1fr; } }
