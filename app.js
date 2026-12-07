@@ -244,8 +244,6 @@ function makeCard(customer, phoneCounts) {
   const phone = normalizePhone(customer.phone);
   const name = customer.name || 'Tanpa nama';
   card.querySelector('h3').textContent = name;
-  card.querySelector('.initials').textContent = name.trim().split(/\s+/).slice(0, 2)
-    .map(word => Array.from(word)[0] || '').join('').toLocaleUpperCase('id-ID');
   updateStatusChip(card, customer.status);
   card.querySelector('.phone').textContent = customer.phone || 'Nomor belum tersedia';
   const address = card.querySelector('.address');
@@ -311,6 +309,9 @@ function render() {
     const phone = normalizePhone(c.phone);
     if (phone) phoneCounts.set(phone, (phoneCounts.get(phone) || 0) + 1);
   }
+  const assigned = customers.filter(c => ownerTab !== 'mine' || Boolean(activeOfficer && c.officer === activeOfficer));
+  byId('stat-assigned').textContent = assigned.length;
+  byId('stat-followup').textContent = assigned.filter(c => ![statuses[3], statuses[5]].includes(c.status)).length;
   const visible = customers.filter(c =>
     (ownerTab !== 'mine' || Boolean(activeOfficer && c.officer === activeOfficer)) && matchesWork(c) && (!selected || c.status === selected) &&
     [c.name, c.phone, c.address ?? '', c.area, normalizePhone(c.phone)].some(value => value.toLowerCase().includes(query))
@@ -526,6 +527,9 @@ function openHistory(id) {
   if (!customer) return;
   historyId = id;
   byId('history-name').textContent = customer.name;
+  byId('history-phone').textContent = customer.phone;
+  byId('history-current').textContent = customer.status;
+  byId('history-current').dataset.tone = statuses.indexOf(customer.status);
   const entries = readHistory(customer).slice().sort((a,b) => b.at.localeCompare(a.at));
   const nodes = entries.map(entry => {
     const item = document.createElement('article');
@@ -565,3 +569,9 @@ document.querySelectorAll('[data-owner]').forEach(button => button.addEventListe
   if (ownerTab === 'mine' && !activeOfficer) notify('Pilih petugas aktif untuk menampilkan pelanggan Anda.');
 }));
 byId('active-officer').addEventListener('change', () => { page = 0; render(); });
+
+byId('stat-followup').parentElement.addEventListener('click', () => {
+  workTab = 'pending';
+  page = 0;
+  render();
+});

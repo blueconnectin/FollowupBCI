@@ -54,7 +54,12 @@ function writeCache(records, names, active, link) {
 function showSync(message) {
   byId('sync-status').textContent = message;
   const visibleStatus = document.getElementById('sync-brief');
-  if (visibleStatus) visibleStatus.textContent = message;
+  if (visibleStatus) {
+    visibleStatus.textContent = message === 'Tersinkron dengan tim' ? '✓ Tersinkron'
+      : message === 'Perubahan menunggu sinkronisasi' ? 'Menyimpan…'
+      : connection.token ? 'Sinkronisasi…' : 'Mode lokal';
+    visibleStatus.title = message;
+  }
   byId('pair-form').hidden = Boolean(connection.token);
   byId('unlink').hidden = !connection.token;
 }
