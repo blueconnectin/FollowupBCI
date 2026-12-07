@@ -6,24 +6,30 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Pantau follow-up pelanggan Starlite dan buka percakapan WhatsApp.">
 <title>Follow-up Starlite</title>
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 <script defer src="exceljs.min.js"></script>
 <script defer src="sync-config.js?v=1"></script>
 <script defer src="sync.js?v=3"></script>
-<script defer src="app.js?v=5"></script>
+<script defer src="app.js?v=6"></script>
 </head>
 <body>
-<header><div class="wrap brand"><span class="mark" aria-hidden="true">✦</span> Blue Connect Indonesia</div></header>
+<header><div class="wrap brand">
+  <span class="mark" aria-hidden="true">✦</span>
+  <span>Blue Connect Indonesia</span>
+  <a class="button jump" href="#customer-title">Pelanggan</a>
+</div></header>
 <main class="wrap">
 <section class="intro" aria-labelledby="title">
   <div class="intro-copy">
     <h1 id="title">Follow-up Starlite</h1>
-    <p>Pantau tindak lanjut pelanggan dan buka chat WhatsApp dari satu tempat.</p>
-    <div class="file-actions">
+    <details class="data-tools">
+      <summary>Impor dan cadangan</summary>
+      <div class="file-actions">
       <input class="visually-hidden" id="import" type="file" accept=".xlsx,.json">
       <label class="button primary" id="import-label" for="import">Impor Excel / cadangan</label>
       <button id="backup" type="button">Unduh cadangan</button>
-    </div>
+      </div>
+    </details>
   </div>
   <div class="progress-panel">
     <div class="progress-head"><label for="progress">Progres follow-up</label><strong id="progress-percent">0%</strong></div>
@@ -47,14 +53,17 @@
   <div id="summary" class="summary"></div>
 </section>
 <section class="workspace" aria-labelledby="customer-title">
-<div class="section-head"><h2 id="customer-title">Pelanggan</h2><span id="count" aria-live="polite"></span></div>
+<div class="section-head"><h2 id="customer-title" tabindex="-1">Pelanggan</h2><span id="count" aria-live="polite"></span></div>
 <div class="staff-settings">
 <label>Petugas aktif<select id="active-officer" aria-describedby="officer-help"></select></label>
+<details class="staff-tools">
+<summary>Tambah petugas</summary>
 <form id="officer-form"><label>Nama petugas baru<input id="officer-name" name="officer" maxlength="80" required></label><button type="submit">Tambah</button></form>
-<p id="officer-help">Saat status diubah, petugas aktif dicatat untuk pelanggan yang belum punya petugas.</p>
+</details>
+<span id="officer-help" class="visually-hidden">Petugas aktif dicatat saat status pelanggan yang belum punya petugas diubah.</span>
 </div>
-<div class="filters">
-<label>Cari pelanggan<input id="search" type="search" placeholder="Nama, nomor, alamat, atau wilayah"></label>
+<div class="filters" id="customer-filters" role="search" aria-label="Cari dan saring pelanggan">
+<label>Cari pelanggan<input id="search" type="search" placeholder="Nama, nomor, atau alamat"></label>
 <label>Status<select id="filter"></select></label>
 <button id="clear-filters" type="button" hidden>Hapus filter</button>
 </div>
@@ -71,7 +80,8 @@
 <article class="card">
 <div class="card-head"><div class="card-name"><span class="initials" aria-hidden="true"></span><div><h3></h3><p class="phone"></p></div></div><span class="status-chip"></span></div>
 <div class="identity"><p class="address" hidden><strong>Alamat</strong> <span></span></p><p class="area"></p><p class="duplicate" hidden>Nomor dipakai lebih dari satu entri</p></div>
-<div class="actions"><label class="status-label">Status follow-up<select class="status"></select></label><label class="officer-label">Petugas follow-up<select class="officer"></select></label><a class="button wa" target="_blank" rel="noopener noreferrer">Buka WhatsApp</a></div>
+<a class="button wa" target="_blank" rel="noopener noreferrer">Buka WhatsApp</a>
+<div class="actions"><label class="status-label">Status follow-up<select class="status"></select></label><label class="officer-label">Petugas follow-up<select class="officer"></select></label></div>
 <details><summary>Catatan dan pengingat</summary><label>Catatan<textarea rows="2" maxlength="2000"></textarea></label><label>Jadwal follow-up berikutnya<input type="date"></label><button class="save" type="button">Simpan catatan</button></details>
 <p class="meta" hidden></p>
 </article>

@@ -190,7 +190,10 @@ function renderSummary(counts) {
     const label = document.createElement('span');
     label.textContent = status || 'Total pelanggan';
     tile.append(count, label);
-    tile.addEventListener('click', () => setStatusFilter(status));
+    tile.addEventListener('click', () => {
+      setStatusFilter(status);
+      jumpToCustomers();
+    });
     return tile;
   });
   summary.replaceChildren(...tiles);
@@ -353,10 +356,16 @@ byId('clear-filters').addEventListener('click', () => {
   setStatusFilter('');
   search.focus();
 });
+function jumpToCustomers() {
+  const heading = byId('customer-title');
+  heading.focus({preventScroll: true});
+  heading.scrollIntoView({block: 'start'});
+}
+
 function goToPage(index) {
   page = index;
   render();
-  document.querySelector('.section-head').scrollIntoView();
+  jumpToCustomers();
 }
 
 byId('prev').addEventListener('click', () => goToPage(page - 1));
