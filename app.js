@@ -24,6 +24,8 @@ let officers = [...defaultOfficers];
 let activeOfficer = '';
 let page = 0;
 let workTab = 'all';
+let ownerTab = 'all';
+let historyId = '';
 let editingId = '';
 let storageAvailable = true;
 let noticeTimer;
@@ -260,6 +262,35 @@ function makeCard(customer, phoneCounts) {
     chat.removeAttribute('target');
   }
 
+  const handling = card.querySelector('.handling');
+  if (customer.handlingOfficer && Date.parse(customer.handlingUntil) > Date.now()) {
+    handling.hidden = false;
+    handling.textContent = 'Sedang ditangani ' + customer.handlingOfficer;
+  }
+  chat.addEventListener('click', event => {
+    if (!chat.href) return;
+    if (!activeOfficer) {
+      event.preventDefault();
+      notify('Pilih petugas aktif sebelum menghubungi pelanggan.');
+      byId('active-officer').focus();
+      return;
+    }
+    const current = customers.find(c => c.id === customer.id);
+    if (current.handlingOfficer && current.handlingOfficer !== activeOfficer &&
+        Date.parse(current.handlingUntil) > Date.now() &&
+        !confirm('Pelanggan sedang ditangani ' + current.handlingOfficer + '. Tetap buka WhatsApp?')) {
+      event.preventDefault();
+      return;
+    }
+    if (!updateCustomer(current, {handlingOfficer: activeOfficer, handlingUntil: new Date(Date.now() + 15 * 60000).toISOString()},
+      'Ditandai sedang ditangani selama 15 menit.')) {
+      event.preventDefault();
+      return;
+    }
+    render();
+    synchronize();
+  });
+  card.querySelector('.view-history').addEventListener('click', () => openHistory(customer.id));
   card.querySelector('.assigned').textContent = 'Petugas: ' + (customer.officer || 'Belum ditetapkan');
   card.querySelector('.edit-result').addEventListener('click', () => openResult(customer.id));
   updateCardMeta(card, customer);
@@ -281,7 +312,7 @@ function render() {
     if (phone) phoneCounts.set(phone, (phoneCounts.get(phone) || 0) + 1);
   }
   const visible = customers.filter(c =>
-    matchesWork(c) && (!selected || c.status === selected) &&
+    (ownerTab !== 'mine' || Boolean(activeOfficer && c.officer === activeOfficer)) && matchesWork(c) && (!selected || c.status === selected) &&
     [c.name, c.phone, c.address ?? '', c.area, normalizePhone(c.phone)].some(value => value.toLowerCase().includes(query))
   );
   byId('address-hint').hidden = !customers.some(c => c.address === undefined);
@@ -290,6 +321,7 @@ function render() {
   byId('stat-today').textContent = customers.filter(dueToday).length;
   byId('stat-installed').textContent = customers.filter(c => c.status === statuses[5]).length;
   document.querySelectorAll('[data-work]').forEach(button => button.setAttribute('aria-pressed', button.dataset.work === workTab));
+  document.querySelectorAll('[data-owner]').forEach(button => button.setAttribute('aria-pressed', button.dataset.owner === ownerTab));
   const pages = Math.max(1, Math.ceil(visible.length / pageSize));
   page = Math.min(page, pages - 1);
   byId('count').textContent = visible.length + ' dari ' + customers.length + ' pelanggan';
@@ -463,11 +495,17 @@ byId('result-form').addEventListener('submit', event => {
   const customer = customers.find(c => c.id === editingId);
   if (!customer) return;
   const update = {
+    handlingOfficer: '',
+    handlingUntil: '',
     status: byId('result-form').elements['result-status'].value,
     officer: byId('result-officer').value,
     note: byId('result-note').value,
     reminder: byId('result-date').value
   };
+  const eventEntry = {id: crypto.randomUUID(), at: new Date().toISOString(),
+    officer: update.officer, status: update.status, note: update.note, reminder: update.reminder};
+  const entries = readHistory(customer);
+  update.history = JSON.stringify([...entries, eventEntry]);
   if (updateCustomer(customer, update, 'Hasil follow-up tersimpan.')) {
     const y = window.scrollY;
     byId('result-dialog').close();
@@ -476,3 +514,54 @@ byId('result-form').addEventListener('submit', event => {
   }
 });
 showView('customers');
+
+function readHistory(customer) {
+  try {
+    const entries = JSON.parse(customer.history || '[]');
+    return Array.isArray(entries) ? entries : [];
+  } catch { return []; }
+}
+function openHistory(id) {
+  const customer = customers.find(c => c.id === id);
+  if (!customer) return;
+  historyId = id;
+  byId('history-name').textContent = customer.name;
+  const entries = readHistory(customer).slice().sort((a,b) => b.at.localeCompare(a.at));
+  const nodes = entries.map(entry => {
+    const item = document.createElement('article');
+    item.className = 'history-entry';
+    const time = document.createElement('strong');
+    time.textContent = new Date(entry.at).toLocaleString('id-ID', {dateStyle:'medium', timeStyle:'short'});
+    const officer = document.createElement('p');
+    officer.textContent = entry.officer || 'Petugas belum dicatat';
+    const status = document.createElement('p');
+    status.textContent = entry.status;
+    status.className = 'status-chip';
+    status.dataset.tone = statuses.indexOf(entry.status);
+    const note = document.createElement('p');
+    note.textContent = entry.note;
+    const reminder = document.createElement('p');
+    reminder.textContent = entry.reminder ? 'Jadwal berikutnya ' + entry.reminder : '';
+    item.append(time, officer, status, note, reminder);
+    return item;
+  });
+  if (!nodes.length) {
+    const empty = document.createElement('p');
+    empty.textContent = 'Riwayat mulai dicatat setelah pembaruan ini. Catatan terakhir: ' + (customer.note || 'Belum ada.');
+    nodes.push(empty);
+  }
+  byId('history-list').replaceChildren(...nodes);
+  byId('history-dialog').showModal();
+}
+byId('close-history').addEventListener('click', () => byId('history-dialog').close());
+byId('history-new').addEventListener('click', () => {
+  byId('history-dialog').close();
+  openResult(historyId);
+});
+document.querySelectorAll('[data-owner]').forEach(button => button.addEventListener('click', () => {
+  ownerTab = button.dataset.owner;
+  page = 0;
+  render();
+  if (ownerTab === 'mine' && !activeOfficer) notify('Pilih petugas aktif untuk menampilkan pelanggan Anda.');
+}));
+byId('active-officer').addEventListener('change', () => { page = 0; render(); });

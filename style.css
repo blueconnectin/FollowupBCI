@@ -255,3 +255,13 @@ body:has(dialog[open]) { overflow: hidden; }
 .dashboard-title { display:flex; flex-wrap:wrap; gap:4px 16px; align-items:center; margin-bottom:14px; }
 .dashboard-title h1 { margin:0; }
 #sync-brief { font-size:.875rem; color:#126543; }
+
+.owner-tabs { display:flex; gap:6px; margin-block:12px; background:#eef2fb; padding:4px; border-radius:12px; }
+.owner-tabs button { flex:1; border:0; background:transparent; }
+.owner-tabs [aria-pressed="true"] { color:white; background:#164deb; }
+.handling { padding:10px; background:#deebff; color:#173e84; border-radius:9px; font-size:.875rem; }
+.view-history { border:0; background:transparent; color:#164deb; }
+.history-entry { border-left:3px solid #265bea; padding:12px 16px; margin-block:12px; background:#f3f6fd; border-radius:0 12px 12px 0; overflow-wrap:anywhere; }
+.history-entry p { margin-top:6px; white-space:pre-line; }
+.history-entry .status-chip { display:inline-block; }
+#history-list { margin-block:16px; }
