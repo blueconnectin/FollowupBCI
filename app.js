@@ -620,13 +620,25 @@ function renderOfficerSummary() {
       ['Masih mikir-mikir', counts[4]],
       ['Sudah dipasang', counts[5]]
     ];
-    for (const [label, value] of values) {
+    for (const [index, [label, value]] of values.entries()) {
       const group = document.createElement('div');
       const term = document.createElement('dt');
       term.textContent = label;
       const amount = document.createElement('dd');
-      amount.textContent = value;
-      group.append(term, amount);
+      const ratio = assigned.length ? value / assigned.length * 100 : 0;
+      amount.textContent = value + ' · ' + Math.round(ratio) + '%';
+      const bar = document.createElement('progress');
+      bar.max = assigned.length || 1;
+      bar.value = value;
+      bar.setAttribute('aria-label', label + ' — ' + (name || 'Belum ditetapkan'));
+      group.dataset.tone = index < 2 ? '-1' : String(index - 2);
+      if (index === 0) {
+        amount.textContent = value + ' pelanggan';
+        group.className = 'assigned-total';
+        group.append(term, amount);
+      } else {
+        group.append(term, amount, bar);
+      }
       metrics.append(group);
     }
     card.append(title, caption, progress, metrics);
