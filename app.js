@@ -8,6 +8,11 @@ const statuses = [
   'Masih mikir-mikir',
   'Sudah dipasang Starlite'
 ];
+const defaultOfficers = [
+  'Siti Qodriatul Laela',
+  'Atika Ariyanti',
+  'Indah Ajeng Lestari'
+];
 const storageKey = 'starlite-follow-up-v1';
 const byId = id => document.getElementById(id);
 const filter = byId('filter');
@@ -15,7 +20,7 @@ const search = byId('search');
 const pagePicker = byId('page');
 const pageSize = 20;
 let customers = [];
-let officers = [];
+let officers = [...defaultOfficers];
 let activeOfficer = '';
 let page = 0;
 let storageAvailable = true;
@@ -63,7 +68,7 @@ try {
 }
 
 function collectOfficers(names, records) {
-  return [...new Set([...names, ...records.map(customer => customer.officer)].filter(Boolean))];
+  return [...new Set([...defaultOfficers, ...names, ...records.map(customer => customer.officer)].filter(Boolean))];
 }
 
 function savedData(records = customers, names = officers, active = activeOfficer) {
