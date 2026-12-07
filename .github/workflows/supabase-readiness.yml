@@ -1,0 +1,48 @@
+name: Supabase readiness
+
+on:
+  push:
+    branches: [supabase-sync]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  readiness:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    env:
+      SYNC_URL: https://hkcripmvqnkxuzyimvvh.supabase.co/functions/v1/followup-sync
+      APP_ORIGIN: https://blueconnectin.github.io
+    steps:
+      - name: Check deployed storage and access boundaries
+        shell: bash
+        run: |
+          set -euo pipefail
+          response=$(mktemp)
+          headers=$(mktemp)
+          probe() {
+            curl -sS --max-time 15 -o "$response" -D "$headers" -w '%{http_code}' \
+              -H "Origin: $APP_ORIGIN" "$@"
+          }
+          health=$(probe "$SYNC_URL/health")
+          echo "Health HTTP $health"
+          test "$health" = 200
+          jq -e '.ok == true' "$response" >/dev/null
+
+          state=$(probe "$SYNC_URL/state")
+          echo "Unauthenticated state HTTP $state"
+          test "$state" = 401
+          jq -e '.error == "Akses perangkat tidak berlaku."' "$response" >/dev/null
+
+          admin=$(probe "$SYNC_URL/devices")
+          echo "Unauthenticated admin HTTP $admin"
+          test "$admin" = 401
+          jq -e '.error == "Kunci pengelola tidak valid."' "$response" >/dev/null
+
+          cors=$(probe -X OPTIONS -H 'Access-Control-Request-Method: PATCH' \
+            -H 'Access-Control-Request-Headers: x-followup-key,content-type' "$SYNC_URL/state")
+          echo "GitHub Pages preflight HTTP $cors"
+          test "$cors" = 204
+          tr -d '\r' < "$headers" | grep -iFx "access-control-allow-origin: $APP_ORIGIN"
+          tr -d '\r' < "$headers" | grep -iE '^access-control-allow-headers:.*x-followup-key'
