@@ -339,7 +339,7 @@ function render() {
   const pages = Math.max(1, Math.ceil(visible.length / pageSize));
   page = Math.min(page, pages - 1);
   byId('count').textContent = visible.length + ' dari ' + customers.length + ' pelanggan';
-  byId('clear-filters').hidden = !selected && !search.value;
+  byId('clear-filters').hidden = !selected && !search.value && workTab === 'all' && ownerTab === 'all';
   const list = byId('list');
   list.replaceChildren(...visible.slice(page * pageSize, (page + 1) * pageSize).map(c => makeCard(c, phoneCounts)));
   if (!visible.length) {
@@ -366,6 +366,7 @@ search.addEventListener('input', () => { page = 0; render(); });
 byId('clear-filters').addEventListener('click', () => {
   search.value = '';
   workTab = 'all';
+  ownerTab = 'all';
   setStatusFilter('');
   search.focus();
 });

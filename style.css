@@ -391,3 +391,20 @@ main.wrap { padding-top:22px; }
  .settings-copy { margin-bottom:14px; font-size:.95rem; }
  .settings-header { margin-bottom:16px; }
 }
+.customer-filter-panel { margin:0 0 18px; padding:14px; border:1px solid var(--line); border-radius:12px; background:#f8faff; }
+.filter-panel-head { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px; }
+.filter-panel-head h3 { font-size:.95rem; }
+.filter-panel-head button { min-height:36px; padding:5px 10px; background:#fff; color:#1450d3; font-size:.85rem; }
+.filter-panel-controls { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.5fr); align-items:end; gap:16px; }
+.filter-panel-controls label,.schedule-filter > span { font-size:.875rem; font-weight:600; color:#45516d; }
+.filter-panel-controls select { margin-top:6px; min-height:44px; font-size:.95rem; }
+.customer-filter-panel .work-tabs { padding:3px; margin:6px 0 0; gap:3px; background:#eaf0fb; border:1px solid #d6e0f2; border-radius:10px; }
+.customer-filter-panel .work-tabs button { min-height:36px; font-size:.875rem; font-weight:600; padding:6px 8px; border-radius:7px; color:#3f5274; background:transparent; }
+.customer-filter-panel .work-tabs button[aria-pressed="true"] { color:#fff; background:#1455e8; box-shadow:0 2px 5px #1649bd26; }
+.customer-filter-panel #count { float:none; font-size:.875rem; color:#53617b; border-top:1px solid #e0e7f2; padding-top:10px; margin-top:12px; }
+@media(max-width:680px) {
+ .filter-panel-controls { grid-template-columns:1fr; gap:12px; }
+ .customer-filter-panel { padding:12px; }
+ .customer-filter-panel .work-tabs { flex-wrap:wrap; }
+ .customer-filter-panel .work-tabs button { flex:1 1 80px; }
+}

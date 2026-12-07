@@ -6,11 +6,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Pantau follow-up pelanggan Starlite dan buka percakapan WhatsApp.">
 <title>Follow-up Starlite</title>
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=10">
 <script defer src="exceljs.min.js"></script>
 <script defer src="sync-config.js?v=1"></script>
 <script defer src="sync.js?v=7"></script>
-<script defer src="app.js?v=11"></script>
+<script defer src="app.js?v=12"></script>
 </head>
 <body>
 <main class="wrap">
@@ -66,7 +66,12 @@
 <label class="search-field"><span class="visually-hidden">Cari pelanggan</span><span class="search-symbol" aria-hidden="true">⌕</span><input id="search" type="search" placeholder="Cari nama atau alamat"></label>
 </div>
 <div class="assignment-stats"><div>Ditugaskan<strong id="stat-assigned">0</strong></div><button data-work-stat="pending">Perlu dihubungi<strong id="stat-followup">0</strong></button></div>
-<details class="extra-filters"><summary>Filter status dan jadwal <span id="count" aria-live="polite"></span></summary><label>Status<select id="filter"></select></label><div class="work-tabs" role="group" aria-label="Daftar tindak lanjut"><button data-work="pending">Perlu dihubungi</button><button data-work="today">Hari ini</button><button data-work="all">Semua</button></div><button id="clear-filters" type="button" hidden>Hapus filter</button></details>
+<section class="customer-filter-panel" aria-label="Filter pelanggan">
+<div class="filter-panel-head"><h3>Filter pelanggan</h3><button id="clear-filters" type="button" hidden>Reset filter</button></div>
+<div class="filter-panel-controls"><label>Status follow-up<select id="filter"></select></label>
+<div class="schedule-filter"><span>Jadwal tindak lanjut</span><div class="work-tabs" role="group" aria-label="Daftar tindak lanjut"><button data-work="all">Semua</button><button data-work="pending">Perlu dihubungi</button><button data-work="today">Hari ini &amp; terlewat</button></div></div></div>
+<p id="count" aria-live="polite"></p>
+</section>
 <p id="address-hint" class="storage" hidden>Impor ulang Excel asli untuk melengkapi alamat dari impor sebelumnya.</p>
 <div id="list"></div>
 <nav class="pager" id="pager" aria-label="Halaman pelanggan" hidden>
