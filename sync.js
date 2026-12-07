@@ -52,7 +52,8 @@ function writeCache(records, names, active, link) {
 }
 
 function showSync(message) {
-  byId('sync-status').textContent = message;
+  byId('sync-status').textContent = message === 'Tersinkron dengan tim' ? '✓ Terhubung ke data tim' : message;
+  byId('sync-status').classList.toggle('connected', message === 'Tersinkron dengan tim');
   const visibleStatus = document.getElementById('sync-brief');
   if (visibleStatus) {
     visibleStatus.textContent = message === 'Tersinkron dengan tim' ? '✓ Tersinkron'
@@ -135,7 +136,7 @@ async function openTeamLink() {
   const token = new URLSearchParams(location.hash.slice(1)).get('tim');
   if (!token) return;
   if (!/^[a-f0-9]{64}$/.test(token)) {
-    byId('sync-status').closest('details').open = true;
+    showView('settings');
     showSync('Tautan tim tidak valid.');
     return;
   }
@@ -152,7 +153,7 @@ async function openTeamLink() {
     showSync('Menghubungkan ke data tim…');
     await synchronize();
   } catch (error) {
-    byId('sync-status').closest('details').open = true;
+    showView('settings');
     showSync(error.status === 401
       ? 'Tautan tim dicabut. Minta tautan terbaru dari pengelola.'
       : 'Tautan tim belum dapat dibuka. Periksa koneksi lalu muat ulang halaman.');

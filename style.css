@@ -350,3 +350,44 @@ main.wrap { padding-top:22px; }
 .officer-report dt { font-size:.8rem; color:#465370; }
 .officer-report dd { font-size:1.3rem; font-weight:750; margin:2px 0 0; color:#12224b; }
 @media(max-width:680px) { #officer-summary { grid-template-columns:1fr; } }
+
+#settings-view { padding-bottom:24px; }
+.settings-header > label,.settings-header > #officer-help { display:none; }
+.settings-header { max-width:none; padding-bottom:18px; border-bottom:1px solid var(--line); margin-bottom:22px; }
+.settings-heading { margin-bottom:24px; }
+.settings-heading h2 { font-size:clamp(1.65rem,4vw,2.3rem); font-weight:780; letter-spacing:-.035em; }
+.settings-heading p { color:var(--muted); margin-top:5px; }
+.settings-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; }
+.settings-card { padding:22px; border:1px solid #bccde7; border-radius:13px; background:#fff; min-width:0; }
+.settings-card h3 { font-size:1.25rem; font-weight:750; margin-bottom:14px; }
+.settings-sync { grid-column:1/-1; }
+.connection-status { background:#eff3fa; border-radius:9px; padding:12px 14px; font-size:1rem; font-weight:650; overflow-wrap:anywhere; }
+.connection-status.connected { background:#def8df; color:#126724; }
+.settings-copy { color:#43516f; margin:10px 0 20px; }
+.settings-actions { display:flex; flex-wrap:wrap; gap:12px; }
+.settings-actions > * { min-width:210px; }
+.settings-card .button,.settings-card button { color:#074fe8; border-color:#1b57ef; border-radius:8px; min-height:44px; font-size:1rem; }
+.settings-card .danger-outline { border-color:#dc2945; color:#bd1231; }
+.settings-card .settings-primary { background:#0750eb; border-color:#0750eb; color:#fff; }
+.settings-card .settings-primary:hover { background:#073dc0; color:#fff; }
+.settings-data-actions { display:grid; gap:10px; }
+.settings-footnote { font-size:.875rem; color:#4a5873; margin-top:18px; }
+#settings-officers { list-style:none; padding:0; margin:0 0 18px; }
+#settings-officers li { display:flex; align-items:center; gap:12px; padding-block:9px; border-bottom:1px solid var(--line); overflow-wrap:anywhere; }
+.officer-avatar { display:grid; place-items:center; flex:0 0 36px; width:36px; height:36px; border-radius:50%; color:#0849cf; background:#ddebff; font-size:.875rem; font-weight:750; }
+.settings-card #officer-form { display:grid; grid-template-columns:1fr; gap:12px; }
+.settings-card input { font-size:1rem; }
+.settings-card #pair-form { margin-bottom:18px; }
+.settings-card #pair-form p { margin:0; }
+.settings-card:focus-within { border-color:#668be2; }
+@media(max-width:680px) {
+ .settings-grid { grid-template-columns:1fr; gap:12px; }
+ .settings-card { padding:16px; border-radius:11px; }
+ .settings-sync { grid-column:auto; }
+ .settings-card h3 { margin-bottom:10px; font-size:1.2rem; }
+ .settings-heading { margin-bottom:16px; }
+ .settings-actions { display:grid; }
+ .settings-actions > * { width:100%; min-width:0; }
+ .settings-copy { margin-bottom:14px; font-size:.95rem; }
+ .settings-header { margin-bottom:16px; }
+}

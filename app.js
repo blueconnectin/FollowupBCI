@@ -225,6 +225,18 @@ function fillOfficerPicker(picker, value, placeholder) {
 
 function renderActiveOfficer() {
   fillOfficerPicker(byId('active-officer'), activeOfficer, 'Pilih petugas aktif');
+  const rows = officers.map(name => {
+    const row = document.createElement('li');
+    const initials = document.createElement('span');
+    initials.className = 'officer-avatar';
+    initials.setAttribute('aria-hidden', 'true');
+    initials.textContent = name.split(/\s+/).filter(Boolean).slice(0, 2).map(word => Array.from(word)[0]).join('').toLocaleUpperCase('id-ID');
+    const text = document.createElement('span');
+    text.textContent = name;
+    row.append(initials, text);
+    return row;
+  });
+  byId('settings-officers').replaceChildren(...rows);
 }
 
 function updateCardMeta(card, customer) {
@@ -451,6 +463,7 @@ function showView(view) {
   for (const name of ['customers', 'summary', 'settings']) {
     byId(name + '-view').hidden = name !== view;
   }
+  document.querySelector('.dashboard-head').classList.toggle('settings-header', view === 'settings');
   document.querySelectorAll('[data-view]').forEach(button => button.setAttribute('aria-current', button.dataset.view === view ? 'page' : 'false'));
 }
 document.querySelectorAll('[data-view]').forEach(button => button.addEventListener('click', () => {

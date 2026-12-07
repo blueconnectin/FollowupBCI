@@ -6,11 +6,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Pantau follow-up pelanggan Starlite dan buka percakapan WhatsApp.">
 <title>Follow-up Starlite</title>
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 <script defer src="exceljs.min.js"></script>
 <script defer src="sync-config.js?v=1"></script>
-<script defer src="sync.js?v=6"></script>
-<script defer src="app.js?v=10"></script>
+<script defer src="sync.js?v=7"></script>
+<script defer src="app.js?v=11"></script>
 </head>
 <body>
 <main class="wrap">
@@ -33,23 +33,32 @@
   <div id="summary" class="summary"></div>
 </section>
 <div class="progress-panel"><div class="progress-head"><label for="progress">Progres follow-up</label><strong id="progress-percent">0%</strong></div><progress id="progress" value="0" max="100"></progress><p id="progress-detail"></p></div></section>
-<section id="settings-view" class="workspace" hidden><h2>Pengaturan</h2><details class="sync-panel">
-  <summary>Sinkronisasi tim <span id="sync-status" role="status"></span></summary>
-  <form id="pair-form" method="post">
-    <label>Kode perangkat<input id="pair-code" type="password" maxlength="32" minlength="32" autocomplete="off" required></label>
-    <p>Data yang sudah ada di browser ini akan digabung dengan data tim.</p>
-    <button type="submit">Hubungkan perangkat</button>
-  </form>
-  <button id="unlink" type="button" hidden>Putuskan koneksi di browser ini</button>
-  <a class="admin-link" href="perangkat.html">Kelola perangkat</a>
-</details>
-    <details class="data-tools">
-      <summary>Impor dan cadangan</summary>
-      <div class="file-actions">
-      <input class="visually-hidden" id="import" type="file" accept=".xlsx,.json">
-      <label class="button primary" id="import-label" for="import">Impor Excel / cadangan</label>
-      <button id="backup" type="button">Unduh cadangan</button>
-</div></details><details class="staff-tools"><summary>Tambah petugas</summary><form id="officer-form"><label>Nama petugas baru<input id="officer-name" maxlength="80" required></label><button>Tambah</button></form></details></section>
+<section id="settings-view" hidden aria-labelledby="settings-title">
+<div class="settings-heading"><h2 id="settings-title">Pengaturan</h2><p>Kelola koneksi tim, data pelanggan, dan petugas.</p></div>
+<div class="settings-grid">
+<section class="settings-card settings-sync" aria-labelledby="sync-title">
+<h3 id="sync-title">Sinkronisasi tim</h3>
+<p id="sync-status" class="connection-status" role="status"></p>
+<p class="settings-copy">Perubahan yang tersinkron dibagikan ke perangkat tim.</p>
+<form id="pair-form" method="post">
+<label>Kode perangkat<input id="pair-code" type="password" maxlength="32" minlength="32" autocomplete="off" required></label>
+<p>Data di browser ini akan digabung dengan data tim.</p><button type="submit">Hubungkan perangkat</button>
+</form>
+<div class="settings-actions"><a class="button" href="perangkat.html">Kelola akses tim</a><button id="unlink" class="danger-outline" type="button" hidden>Putuskan perangkat ini</button></div>
+</section>
+<section class="settings-card" aria-labelledby="data-title">
+<h3 id="data-title">Data pelanggan</h3><p class="settings-copy">Impor pelanggan atau simpan salinan data tim.</p>
+<div class="settings-data-actions">
+<input class="visually-hidden" id="import" type="file" accept=".xlsx,.json">
+<label class="button settings-primary" id="import-label" for="import">Impor Excel / cadangan</label>
+<button id="backup" type="button">Unduh cadangan</button>
+</div><p class="settings-footnote">Cadangan mencakup status, catatan, dan jadwal.</p>
+</section>
+<section class="settings-card" aria-labelledby="staff-title">
+<h3 id="staff-title">Petugas follow-up</h3>
+<ul id="settings-officers" aria-label="Daftar petugas"></ul>
+<form id="officer-form"><label>Nama petugas baru<input id="officer-name" maxlength="80" placeholder="Masukkan nama lengkap" required></label><button class="settings-primary" type="submit">Tambah petugas</button></form>
+</section></div></section>
 <section id="customers-view" class="workspace" aria-labelledby="customer-title">
 <h2 id="customer-title" class="visually-hidden" tabindex="-1">Pelanggan</h2>
 <div class="owner-tabs" role="group" aria-label="Pembagian pelanggan"><button data-owner="mine">Pelanggan saya</button><button data-owner="all">Semua petugas</button></div>
