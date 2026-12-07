@@ -19,10 +19,14 @@ let officers = [];
 let activeOfficer = '';
 let page = 0;
 let storageAvailable = true;
+let noticeTimer;
 
 function notify(message) {
-  byId('notice').hidden = false;
-  byId('notice').textContent = message;
+  const notice = byId('notice');
+  clearTimeout(noticeTimer);
+  notice.hidden = false;
+  notice.textContent = message;
+  noticeTimer = setTimeout(() => { notice.hidden = true; }, 8000);
 }
 
 function validateBackup(data) {
@@ -151,17 +155,40 @@ function setStatusFilter(value) {
 }
 
 function renderSummary(counts) {
-  const tiles = ['', ...statuses].map(status => {
+  const total = customers.length;
+  const followedUp = total - (counts.get(statuses[0]) || 0);
+  const percent = total ? Math.round(followedUp / total * 100) : 0;
+  byId('progress').value = percent;
+  byId('progress-percent').textContent = percent + '%';
+  byId('progress-detail').textContent = total
+    ? followedUp + ' dari ' + total + ' pelanggan sudah ditindaklanjuti'
+    : 'Belum ada data pelanggan.';
+
+  const summary = byId('summary');
+  const previousFocus = summary.contains(document.activeElement)
+    ? document.activeElement.dataset.filter : undefined;
+  const tiles = ['', ...statuses].map((status, index) => {
     const tile = document.createElement('button');
     tile.className = 'tile';
+    tile.dataset.tone = index - 1;
+    tile.dataset.filter = status;
     tile.setAttribute('aria-pressed', String(filter.value === status));
     const count = document.createElement('strong');
-    count.textContent = status ? counts.get(status) || 0 : customers.length;
-    tile.append(count, status || 'Total pelanggan');
+    count.textContent = status ? counts.get(status) || 0 : total;
+    const label = document.createElement('span');
+    label.textContent = status || 'Total pelanggan';
+    tile.append(count, label);
     tile.addEventListener('click', () => setStatusFilter(status));
     return tile;
   });
-  byId('summary').replaceChildren(...tiles);
+  summary.replaceChildren(...tiles);
+  tiles.find(tile => tile.dataset.filter === previousFocus)?.focus({preventScroll: true});
+}
+
+function updateStatusChip(card, status) {
+  const chip = card.querySelector('.status-chip');
+  chip.textContent = status;
+  chip.dataset.tone = statuses.indexOf(status);
 }
 
 function updateCustomer(customer, update, message, active = activeOfficer) {
@@ -196,6 +223,9 @@ function makeCard(customer, phoneCounts) {
   const phone = normalizePhone(customer.phone);
   const name = customer.name || 'Tanpa nama';
   card.querySelector('h3').textContent = name;
+  card.querySelector('.initials').textContent = name.trim().split(/\s+/).slice(0, 2)
+    .map(word => Array.from(word)[0] || '').join('').toLocaleUpperCase('id-ID');
+  updateStatusChip(card, customer.status);
   card.querySelector('.phone').textContent = customer.phone || 'Nomor belum tersedia';
   const address = card.querySelector('.address');
   address.querySelector('span').textContent = customer.address ?? '';
@@ -237,6 +267,7 @@ function makeCard(customer, phoneCounts) {
     if (filter.value) render();
     else {
       officer.value = customer.officer;
+      updateStatusChip(card, customer.status);
       renderSummary(countStatuses());
       updateCardMeta(card, customer);
     }
@@ -278,7 +309,8 @@ function render() {
   renderSummary(countStatuses());
   const pages = Math.max(1, Math.ceil(visible.length / pageSize));
   page = Math.min(page, pages - 1);
-  byId('count').textContent = '(' + visible.length + ' / ' + customers.length + ')';
+  byId('count').textContent = visible.length + ' dari ' + customers.length + ' pelanggan';
+  byId('clear-filters').hidden = !selected && !search.value;
   const list = byId('list');
   list.replaceChildren(...visible.slice(page * pageSize, (page + 1) * pageSize).map(c => makeCard(c, phoneCounts)));
   if (!visible.length) {
@@ -302,6 +334,11 @@ function render() {
 filter.replaceChildren(new Option('Semua status', ''), ...statuses.map(value => new Option(value, value)));
 filter.addEventListener('change', () => setStatusFilter(filter.value));
 search.addEventListener('input', () => { page = 0; render(); });
+byId('clear-filters').addEventListener('click', () => {
+  search.value = '';
+  setStatusFilter('');
+  search.focus();
+});
 function goToPage(index) {
   page = index;
   render();
