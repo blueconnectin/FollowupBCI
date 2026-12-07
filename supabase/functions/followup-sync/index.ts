@@ -1,6 +1,6 @@
 const origin = 'https://blueconnectin.github.io';
 const limits = {id: 2048, name: 240, phone: 120, area: 600, address: 1600, note: 2000,
-  reminder: 10, updated: 40, officer: 80, status: 100};
+  reminder: 10, updated: 40, officer: 80, status: 100, history: 180000, handlingOfficer: 80, handlingUntil: 40};
 const statuses = new Set([
   'Belum di-follow up', 'Sudah dihubungi, belum ada jawaban', 'Bersedia pasang',
   'Tidak bersedia', 'Masih mikir-mikir', 'Sudah dipasang Starlite'
@@ -120,7 +120,23 @@ function mergeState(current, changes, officers) {
   const records = new Map(current.customers.map(record => [record.id, record]));
   for (const change of changes) {
     const patch = cleanRecord(change);
-    const record = {...records.get(patch.id), ...patch};
+    const previous = records.get(patch.id);
+    if (patch.history !== undefined) {
+      let incoming, existing;
+      try {
+        incoming = JSON.parse(patch.history);
+        existing = JSON.parse(previous?.history || '[]');
+      } catch { throw new Error('invalid'); }
+      if (!Array.isArray(incoming) || incoming.length > 500 ||
+        incoming.some(event => !event || typeof event.id !== 'string' || event.id.length > 80 ||
+          typeof event.at !== 'string' || !Number.isFinite(Date.parse(event.at)) ||
+          typeof event.officer !== 'string' || event.officer.length > 80 ||
+          !statuses.has(event.status) || typeof event.note !== 'string' || event.note.length > 2000 ||
+          typeof event.reminder !== 'string' || event.reminder.length > 10)) throw new Error('invalid');
+      const events = new Map([...existing, ...incoming].map(event => [event.id, event]));
+      patch.history = JSON.stringify([...events.values()].sort((a,b) => a.at.localeCompare(b.at)));
+    }
+    const record = {...previous, ...patch};
     if (['name','phone','area','note','reminder','updated'].some(key => typeof record[key] !== 'string') ||
       !statuses.has(record.status) ||
       (record.updated && !Number.isFinite(Date.parse(record.updated))) ||
