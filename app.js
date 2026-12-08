@@ -324,7 +324,7 @@ function render() {
   }
   const assigned = customers.filter(c => ownerTab !== 'mine' || Boolean(activeOfficer && c.officer === activeOfficer));
   byId('stat-assigned').textContent = assigned.length;
-  byId('stat-followup').textContent = assigned.filter(c => ![statuses[3], statuses[5]].includes(c.status)).length;
+  byId('stat-followup').textContent = assigned.filter(c => c.status === statuses[0]).length;
   const visible = customers.filter(c =>
     (ownerTab !== 'mine' || Boolean(activeOfficer && c.officer === activeOfficer)) && matchesWork(c) && (!selected || c.status === selected) &&
     [c.name, c.phone, c.address ?? '', c.area, normalizePhone(c.phone)].some(value => value.toLowerCase().includes(query))
@@ -458,7 +458,7 @@ function dueToday(customer) {
 }
 function matchesWork(customer) {
   if (workTab === 'today') return dueToday(customer);
-  return workTab !== 'pending' || ![statuses[3], statuses[5]].includes(customer.status);
+  return workTab !== 'pending' || customer.status === statuses[0];
 }
 function showView(view) {
   for (const name of ['customers', 'summary', 'settings']) {
