@@ -6,12 +6,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Pantau pembayaran dan tindak lanjut pelanggan Blue Connect Indonesia.">
 <title>Follow-up Pembayaran</title>
-<link rel="stylesheet" href="style.css?v=12">
+<link rel="stylesheet" href="style.css?v=13">
 <script defer src="exceljs.min.js"></script>
 <script defer src="billing.js?v=2"></script>
 <script defer src="sync-config.js?v=1"></script>
 <script defer src="sync.js?v=8"></script>
-<script defer src="app.js?v=16"></script>
+<script defer src="app.js?v=17"></script>
 </head>
 <body>
 <main class="wrap">
@@ -82,6 +82,11 @@
 </nav>
 </section>
 </main>
+<dialog id="customer-detail" aria-labelledby="detail-title">
+<div class="sheet-head"><h2 id="detail-title">Detail pelanggan</h2><button id="close-detail" type="button" aria-label="Tutup detail">×</button></div>
+<h3 id="detail-name"></h3><div id="detail-content"></div>
+<div class="detail-actions"><button id="detail-result" class="save-result" type="button">Catat hasil follow-up</button><button id="detail-history" type="button">Lihat riwayat</button></div>
+</dialog>
 <dialog id="import-preview" aria-labelledby="import-title"><h2 id="import-title">Preview impor harian</h2><p id="import-preview-text"></p><p>Pelanggan yang hilang dari daftar terbaru akan ditandai sudah bayar. Data follow-up pemasangan lama tersedia di arsip.</p><label class="complete-import"><input id="import-complete" type="checkbox">Saya memastikan file ini adalah daftar lengkap dan terbaru seluruh pelanggan yang belum bayar.</label><div class="settings-actions"><button id="cancel-import">Batal</button><button id="confirm-import" disabled>Simpan impor</button></div></dialog>
 <dialog id="history-dialog" aria-labelledby="history-title"><div class="sheet-head"><h2 id="history-title">Riwayat follow-up</h2><button id="close-history" aria-label="Tutup riwayat">×</button></div><div class="history-customer"><h3 id="history-name"></h3><p id="history-phone"></p><p>Status saat ini <span id="history-current" class="status-chip"></span></p></div><div id="history-list"></div><button id="history-new" class="save-result">Catat follow-up baru</button></dialog>
 <nav class="bottom-nav" aria-label="Navigasi utama"><button data-view="customers"><span aria-hidden="true">⌂</span>Pelanggan</button><button data-view="summary"><span aria-hidden="true">▥</span>Ringkasan</button><button data-view="settings"><span aria-hidden="true">⚙︎</span>Pengaturan</button></nav>
@@ -95,11 +100,11 @@
 </dialog>
 <template id="card">
 <article class="card">
-<div class="card-head"><h3></h3><span class="status-chip"></span></div><p class="handling" hidden></p><p class="phone"></p>
-<div class="identity"><p class="address" hidden><span></span></p><p class="area"></p><p class="duplicate" hidden>Nomor dipakai lebih dari satu entri</p></div>
-<p class="billing-info"></p><p class="payment-chip"></p><p class="billing-dates"></p><p class="assigned"></p>
+<div class="card-head"><h3><button class="customer-name" type="button"></button></h3><span class="status-chip"></span></div><p class="handling" hidden></p><p class="phone"></p>
+<div class="identity"><p class="address" hidden><span></span></p><p class="duplicate" hidden>Nomor dipakai lebih dari satu entri</p></div>
+<p class="billing-info"></p><p class="payment-chip"></p><p class="assigned"></p>
 <div class="card-buttons"><a class="button wa" target="_blank" rel="noopener noreferrer">WhatsApp</a><button class="edit-result">Ubah status</button></div>
-<button class="view-history">Lihat riwayat</button><p class="meta" hidden></p>
+<div class="card-secondary"><button class="view-detail" type="button">Lihat detail</button><button class="view-history" type="button">Riwayat</button></div><p class="meta" hidden></p>
 </article>
 </template>
 </body>

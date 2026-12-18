@@ -21,6 +21,7 @@ let workTab = 'all';
 let ownerTab = 'all';
 let historyId = '';
 let editingId = '';
+let detailId = '';
 let storageAvailable = true;
 let noticeTimer;
 let indexedCustomers = null;
@@ -243,13 +244,12 @@ function renderActiveOfficer() {
 
 function updateCardMeta(card, customer) {
   const meta = card.querySelector('.meta');
-  const dateFormat = new Intl.DateTimeFormat('id-ID', {dateStyle: 'medium', timeStyle: 'short'});
   const parts = [];
   if (customer.reminder) {
     const reminder = new Date(customer.reminder + 'T00:00:00');
     if (Number.isFinite(reminder.valueOf())) parts.push('Follow-up berikutnya ' + reminder.toLocaleDateString('id-ID', {dateStyle:'medium'}));
   }
-  if (customer.updated) parts.push('Diperbarui ' + dateFormat.format(new Date(customer.updated)));
+
   meta.textContent = parts.join(' · ');
   meta.hidden = !parts.length;
 }
@@ -258,22 +258,20 @@ function makeCard(customer, phoneCounts) {
   const card = byId('card').content.firstElementChild.cloneNode(true);
   const phone = normalizePhone(customer.phone);
   const name = customer.name || 'Tanpa nama';
-  card.querySelector('h3').textContent = name;
+  card.querySelector('.customer-name').textContent = name;
+  card.querySelector('.customer-name').addEventListener('click', () => openDetail(customer.id));
+  card.querySelector('.view-detail').addEventListener('click', () => openDetail(customer.id));
   updateStatusChip(card, customer.status);
   const billing = card.querySelector('.billing-info');
   billing.textContent = customer.customerId
-    ? 'ID ' + customer.customerId + ' · Billing ke-' + customer.billingCycle + ' · ' + customer.customerStatus
+    ? 'ID ' + customer.customerId + ' · Billing ke-' + customer.billingCycle
     : 'Arsip follow-up pemasangan';
   card.querySelector('.payment-chip').textContent = Billing.isFasum(customer) ? 'FASUM · Tidak ditagih' : customer.paymentStatus || 'Arsip';
-  card.querySelector('.billing-dates').textContent = customer.customerId
-    ? 'Internet berakhir: ' + (customer.internetEnd || '—') + ' · Isolir: ' + (customer.isolationDate || '—') + ' · ' + (customer.isolationDays || '0') + ' hari'
-    : '';
   card.querySelector('.edit-result').disabled = !actionable(customer);
   card.querySelector('.phone').textContent = customer.phone || 'Nomor belum tersedia';
   const address = card.querySelector('.address');
   address.querySelector('span').textContent = customer.address ?? '';
   address.hidden = !customer.address;
-  card.querySelector('.area').textContent = customer.area;
   card.querySelector('.duplicate').hidden = (phoneCounts.get(phone) || 0) < 2;
   const chat = card.querySelector('.wa');
   if (phone && actionable(customer)) {
@@ -326,6 +324,7 @@ function countStatuses() {
 }
 
 function render() {
+  if (byId('customer-detail').open) renderDetail();
   const query = search.value.trim().toLowerCase();
   const selected = filter.value;
   const phoneCounts = new Map();
@@ -744,4 +743,76 @@ byId('confirm-import').addEventListener('click', async () => {
     notify(error.message);
     byId('import-preview-text').textContent += ' Gagal: ' + error.message + ' Tutup dan tinjau ulang impor.';
   } finally { button.disabled = false; }
+});
+
+function openDetail(id) {
+  detailId = id;
+  if (!renderDetail()) return;
+  byId('customer-detail').showModal();
+}
+function renderDetail() {
+  const customer = customers.find(row => row.id === detailId);
+  if (!customer) return false;
+  byId('detail-name').textContent = customer.name || 'Tanpa nama';
+  const dateTime = value => value && Number.isFinite(Date.parse(value))
+    ? new Date(value).toLocaleString('id-ID', {dateStyle:'medium',timeStyle:'short'}) : '—';
+  const sections = [
+    ['Identitas pelanggan', [
+      ['ID pelanggan', customer.customerId],
+      ['Nomor WhatsApp', customer.phone],
+      ['Alamat lengkap', customer.address],
+      ['Wilayah', customer.area],
+      ['Status pelanggan', customer.customerStatus],
+      ['Jenis billing', customer.billingType]
+    ]],
+    ['Siklus dan pembayaran', [
+      ['Billing ke-', customer.billingCycle],
+      ['Status pembayaran', Billing.isFasum(customer) ? 'FASUM — tidak ditagih' : customer.paymentStatus],
+      ['Internet mulai', customer.internetStart],
+      ['Internet berakhir', customer.internetEnd],
+      ['Tanggal isolir', customer.isolationDate],
+      ['Lama isolir', customer.isolationDays ? customer.isolationDays + ' hari' : '—'],
+      ['Terakhir tercantum di impor', dateTime(customer.lastSeen)],
+      ['Ditandai sudah bayar', dateTime(customer.paidAt)],
+      ['Alasan penutupan', customer.closeReason]
+    ]],
+    ['Tindak lanjut', [
+      ['Hasil follow-up', customer.status],
+      ['Petugas', customer.officer],
+      ['Catatan terakhir', customer.note],
+      ['Jadwal berikutnya', customer.reminder],
+      ['Terakhir diperbarui', dateTime(customer.updated)],
+      ['Sedang ditangani', Date.parse(customer.handlingUntil) > Date.now() ? customer.handlingOfficer : '—']
+    ]]
+  ];
+  const nodes = sections.map(([heading, fields]) => {
+    const section = document.createElement('section');
+    section.className = 'detail-section';
+    const title = document.createElement('h4');
+    title.textContent = heading;
+    const list = document.createElement('dl');
+    for (const [label, value] of fields) {
+      const group = document.createElement('div');
+      const term = document.createElement('dt');
+      term.textContent = label;
+      const content = document.createElement('dd');
+      content.textContent = value || '—';
+      group.append(term, content);
+      list.append(group);
+    }
+    section.append(title, list);
+    return section;
+  });
+  byId('detail-content').replaceChildren(...nodes);
+  byId('detail-result').disabled = !actionable(customer);
+  return true;
+}
+byId('close-detail').addEventListener('click', () => byId('customer-detail').close());
+byId('detail-history').addEventListener('click', () => {
+  byId('customer-detail').close();
+  openHistory(detailId);
+});
+byId('detail-result').addEventListener('click', () => {
+  byId('customer-detail').close();
+  openResult(detailId);
 });
