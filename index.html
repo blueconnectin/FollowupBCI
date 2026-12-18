@@ -6,12 +6,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Pantau pembayaran dan tindak lanjut pelanggan Blue Connect Indonesia.">
 <title>Follow-up Pembayaran</title>
-<link rel="stylesheet" href="style.css?v=14">
+<link rel="stylesheet" href="style.css?v=15">
 <script defer src="exceljs.min.js"></script>
 <script defer src="billing.js?v=2"></script>
+<script defer src="activity.js?v=1"></script>
 <script defer src="sync-config.js?v=1"></script>
-<script defer src="sync.js?v=8"></script>
-<script defer src="app.js?v=18"></script>
+<script defer src="sync.js?v=9"></script>
+<script defer src="app.js?v=19"></script>
 </head>
 <body>
 <main class="wrap">
@@ -20,21 +21,16 @@
 <span id="officer-help" class="visually-hidden">Dicatat untuk pelanggan yang belum mempunyai petugas.</span>
 </section>
 <p id="notice" role="status" hidden></p>
-<section id="summary-view" hidden><div class="assignment-stats"><div>Ditugaskan<strong id="stat-assigned">0</strong></div><button data-work-stat="pending">Perlu dihubungi<strong id="stat-followup">0</strong></button></div>
-
-<section class="officer-overview" aria-labelledby="officer-summary-title">
-<h2 id="officer-summary-title">Pencapaian per petugas</h2>
-<p class="report-help">Status pelanggan saat ini berdasarkan petugas yang ditugaskan. Persentase menunjukkan pelanggan yang sudah ditindaklanjuti.</p>
-<div id="officer-summary"></div>
-</section><div class="quick-stats">
-<button data-quick="pending">Belum dihubungi<strong id="stat-pending">0</strong></button>
-<button data-quick="today">Hari ini<strong id="stat-today">0</strong></button>
-<button data-quick="installed">Sudah bayar<strong id="stat-installed">0</strong></button>
-</div><section class="overview" aria-labelledby="overview-title">
-  <h2 id="overview-title">Ringkasan status</h2>
-  <div id="summary" class="summary"></div>
+<section id="summary-view" hidden>
+<div class="period-control"><span>Periode aktivitas</span><div role="group" aria-label="Periode aktivitas"><button data-period="day">Hari ini</button><button data-period="week">7 hari</button><button data-period="month">Bulan ini</button></div></div>
+<div class="team-metrics"><div><span>Sudah di-follow up</span><strong id="activity-total">0</strong></div><button data-work-stat="pending"><span>Perlu dihubungi</span><strong id="stat-followup">0</strong></button></div>
+<section class="race-panel"><h2>Peringkat petugas</h2><div id="race-list"></div><button id="open-officer-summary" class="text-action">Lihat detail per petugas <span aria-hidden="true">›</span></button></section>
+<section class="outcome-panel"><h2>Hasil follow-up</h2><p class="snapshot-caption">Status siklus terbaru · seluruh periode</p><div id="summary" class="summary"></div></section>
+<details class="summary-more"><summary>Ringkasan pembayaran dan jadwal</summary>
+<div class="assignment-stats"><div>Ditugaskan<strong id="stat-assigned">0</strong></div></div>
+<div class="quick-stats"><button data-quick="pending">Belum dihubungi<strong id="stat-pending">0</strong></button><button data-quick="today">Hari ini<strong id="stat-today">0</strong></button><button data-quick="installed">Sudah bayar<strong id="stat-installed">0</strong></button></div>
+<div class="progress-panel"><div class="progress-head"><label for="progress">Progres follow-up</label><strong id="progress-percent">0%</strong></div><progress id="progress" value="0" max="100"></progress><p id="progress-detail"></p></div></details>
 </section>
-<div class="progress-panel"><div class="progress-head"><label for="progress">Progres follow-up</label><strong id="progress-percent">0%</strong></div><progress id="progress" value="0" max="100"></progress><p id="progress-detail"></p></div></section>
 <section id="settings-view" hidden aria-labelledby="settings-title">
 <div class="settings-heading"><h2 id="settings-title">Pengaturan</h2><p>Kelola koneksi tim, data pelanggan, dan petugas.</p></div>
 <div class="settings-grid">
@@ -64,14 +60,10 @@
 <section id="customers-view" class="workspace" aria-labelledby="customer-title">
 <h2 id="customer-title" class="visually-hidden" tabindex="-1">Pelanggan</h2>
 <div class="filters" id="customer-filters" role="search" aria-label="Cari dan saring pelanggan">
-<label class="search-field"><span class="visually-hidden">Cari pelanggan</span><span class="search-symbol" aria-hidden="true">⌕</span><input id="search" type="search" placeholder="Cari nama, ID, nomor, atau alamat"></label>
+<label class="search-field"><span class="visually-hidden">Cari pelanggan</span><span class="search-symbol" aria-hidden="true">⌕</span><input id="search" type="search" placeholder="Cari nama, ID, nomor, atau alamat"></label><button id="open-filter" class="filter-trigger" type="button" aria-haspopup="dialog"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 6h8m4 0h6M3 12h3m4 0h11M3 18h11m4 0h3"/><circle cx="13" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="16" cy="18" r="2"/></svg><span>Filter</span><span id="filter-count" hidden></span></button>
 </div>
 <div class="owner-tabs" role="group" aria-label="Pembagian pelanggan"><button data-owner="mine">Pelanggan saya</button><button data-owner="all">Semua petugas</button></div>
-<details class="customer-filter-panel"><summary class="compact-filter-toggle">Filter status dan jadwal</summary>
-<div class="filter-panel-head"><h3>Filter pelanggan</h3><button id="clear-filters" type="button" hidden>Reset filter</button></div>
-<div class="filter-panel-controls"><label>Pembayaran / arsip<select id="payment-filter"><option value="active">Belum bayar &amp; menunggu verifikasi</option><option value="paid">Sudah bayar</option><option value="verify">Menunggu verifikasi</option><option value="fasum">FASUM — tidak ditagih</option><option value="excluded">Perangkat sudah diambil</option><option value="history">Semua siklus penagihan</option><option value="legacy">Arsip pemasangan lama</option></select></label><label>Status follow-up<select id="filter"></select></label>
-<div class="schedule-filter"><span>Jadwal tindak lanjut</span><div class="work-tabs" role="group" aria-label="Daftar tindak lanjut"><button data-work="all">Semua</button><button data-work="pending">Perlu dihubungi</button><button data-work="today">Hari ini &amp; terlewat</button></div></div></div>
-</details><p id="count" class="result-count" aria-live="polite"></p>
+<div id="filter-indicator" class="filter-indicator" hidden></div><p id="count" class="result-count" aria-live="polite"></p>
 <p id="address-hint" class="storage" hidden>Impor ulang Excel asli untuk melengkapi alamat dari impor sebelumnya.</p>
 <div id="list"></div>
 <nav class="pager" id="pager" aria-label="Halaman pelanggan" hidden>
@@ -81,6 +73,21 @@
 </nav>
 </section>
 </main>
+<dialog id="filter-dialog" aria-labelledby="filter-title"><form id="filter-form">
+<div class="sheet-head"><h2 id="filter-title">Filter pelanggan</h2><button id="close-filter" type="button" aria-label="Tutup filter">×</button></div>
+<label>Status pelanggan<select id="draft-customer-status"><option value="">Semua</option><option value="ISOLIR">Isolir</option><option value="PERANGKAT SIAP DIAMBIL">Dismantle</option><option value="PERANGKAT SUDAH DIAMBIL">Perangkat sudah diambil</option><option value="FASUM">Fasum</option></select></label>
+<label>Status pembayaran / arsip<select id="draft-payment"></select></label>
+<label>Hasil follow-up<select id="draft-status"></select></label>
+<label>Petugas<select id="draft-officer"></select></label>
+<label>Jadwal follow-up<select id="draft-work"><option value="all">Semua</option><option value="today">Hari ini</option><option value="overdue">Terlewat</option><option value="due">Hari ini &amp; terlewat</option><option value="pending">Belum di follow up</option></select></label>
+<div class="filter-dialog-actions"><button id="reset-draft" type="button">Reset</button><button class="save-result" type="submit">Terapkan filter</button></div>
+</form></dialog>
+<dialog id="officer-report-dialog" aria-labelledby="officer-summary-title"><div class="sheet-head"><h2 id="officer-summary-title">Ringkasan per petugas</h2><button id="close-officer-summary" type="button" aria-label="Tutup ringkasan petugas">×</button></div><p class="report-help">Status siklus terbaru berdasarkan petugas yang ditugaskan.</p><div id="officer-summary"></div></dialog>
+<div hidden><details class="customer-filter-panel"><summary class="compact-filter-toggle">Filter status dan jadwal</summary>
+<div class="filter-panel-head"><h3>Filter pelanggan</h3><button id="clear-filters" type="button" hidden>Reset filter</button></div>
+<div class="filter-panel-controls"><label>Pembayaran / arsip<select id="payment-filter"><option value="active">Belum bayar &amp; menunggu verifikasi</option><option value="current">Semua pembayaran — siklus terbaru</option><option value="paid">Sudah bayar</option><option value="verify">Menunggu verifikasi</option><option value="fasum">FASUM — tidak ditagih</option><option value="excluded">Perangkat sudah diambil</option><option value="history">Semua siklus penagihan</option><option value="legacy">Arsip pemasangan lama</option></select></label><label>Status follow-up<select id="filter"></select></label>
+<div class="schedule-filter"><span>Jadwal tindak lanjut</span><div class="work-tabs" role="group" aria-label="Daftar tindak lanjut"><button data-work="all">Semua</button><button data-work="pending">Perlu dihubungi</button><button data-work="today">Hari ini &amp; terlewat</button></div></div></div>
+</details></div>
 <dialog id="customer-detail" aria-labelledby="detail-title">
 <div class="sheet-head"><h2 id="detail-title">Detail pelanggan</h2><button id="close-detail" type="button" aria-label="Tutup detail">×</button></div>
 <h3 id="detail-name"></h3><div id="detail-content"></div>
@@ -105,7 +112,7 @@
 <p class="closed-message" hidden></p><p class="phone" hidden></p>
 <div class="card-contact"><p class="address" hidden><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg><span></span></p><p class="assigned"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="7" r="4"/><path d="M4 22v-3a8 8 0 0 1 16 0v3Z"/></svg><span></span></p></div>
 <p class="duplicate" hidden>Nomor dipakai lebih dari satu entri</p>
-<div class="card-buttons"><a class="button wa" target="_blank" rel="noopener noreferrer"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a9 9 0 0 1-13.5 8L2 21l1.5-5.5A9 9 0 1 1 21 11.5Z"/><path d="M8 6c-3 3 4 10 7 9l2-2-3-2-1 1-3-3 1-1-2-3Z"/></svg><span>WhatsApp</span></a><button class="edit-result"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 4 5 5M4 20l5-1L21 7a2 2 0 0 0-5-5L4 14Z"/><path d="M12 4H4v18h18V12"/></svg><span>Catat hasil</span></button></div>
+<div class="card-buttons"><a class="button wa" target="_blank" rel="noopener noreferrer"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 11.5a8.5 8.5 0 0 1-12.7 7.4L3 20.3l1.4-4.7a8.5 8.5 0 1 1 16.1-4.1Z"/><path d="M8 7.2c-.4-.3-1 .3-1 1 0 3.5 4.5 7.6 7.6 7.1.8-.1 1.5-1.1 1.1-1.4l-2-1-1 1c-1.6-.7-2.9-2-3.6-3.6l.9-.8Z"/></svg><span>WhatsApp</span></a><button class="edit-result"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-6"/><path d="m17 3 4 4-10 10-5 1 1-5Z"/><path d="m15 5 4 4"/></svg><span>Catat hasil</span></button></div>
 <div class="card-secondary"><button class="view-detail" type="button">Lihat detail<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg></button><button class="view-history" type="button">Riwayat<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg></button></div><p class="meta" hidden></p>
 </article></template>
 </body>

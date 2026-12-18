@@ -23,6 +23,9 @@ let ownerTab = 'all';
 let historyId = '';
 let editingId = '';
 let detailId = '';
+let activityPeriod = 'day';
+let customerStatusFilter = '';
+let officerFilter = '';
 let storageAvailable = true;
 let noticeTimer;
 let indexedCustomers = null;
@@ -175,7 +178,8 @@ function setStatusFilter(value) {
 }
 
 function renderSummary(counts) {
-  renderOfficerSummary();
+  renderRace();
+  if (byId('officer-report-dialog').open) renderOfficerSummary();
   const total = currentBilling().length;
   const followedUp = total - (counts.get(statuses[0]) || 0);
   const percent = total ? Math.round(followedUp / total * 100) : 0;
@@ -198,9 +202,17 @@ function renderSummary(counts) {
     count.textContent = status ? counts.get(status) || 0 : total;
     const label = document.createElement('span');
     label.textContent = status || 'Total pelanggan';
-    tile.append(count, label);
+    tile.append(label, count);
+    const share = document.createElement('span');
+    share.className = 'outcome-share';
+    share.textContent = total ? Math.round(Number(count.textContent) / total * 100) + '% dari total' : '0 pelanggan';
+    tile.append(share);
     tile.addEventListener('click', () => {
       workTab = 'all';
+      ownerTab = 'all';
+      officerFilter = '';
+      customerStatusFilter = '';
+      byId('payment-filter').value = 'current';
       showView('customers');
       setStatusFilter(status);
       jumpToCustomers();
@@ -348,13 +360,14 @@ function render() {
     const phone = normalizePhone(c.phone);
     if (phone) phoneCounts.set(phone, (phoneCounts.get(phone) || 0) + 1);
   }
-  const assigned = currentBilling().filter(c => ownerTab !== 'mine' || Boolean(activeOfficer && c.officer === activeOfficer));
+  const assigned = currentBilling();
   byId('stat-assigned').textContent = assigned.length;
   byId('stat-followup').textContent = assigned.filter(c => c.paymentStatus !== 'Sudah bayar' && c.status === statuses[0]).length;
-  const visible = customers.filter(c => matchesPayment(c) &&
+  const visible = customers.filter(c => matchesPayment(c) && matchesExtraFilters(c) &&
     (ownerTab !== 'mine' || Boolean(activeOfficer && c.officer === activeOfficer)) && matchesWork(c) && (!selected || c.status === selected) &&
     [c.name, c.phone, c.customerId || '', c.address ?? '', c.area, normalizePhone(c.phone)].some(value => value.toLowerCase().includes(query))
   );
+  renderFilterIndicator();
   byId('address-hint').hidden = true;
   renderSummary(countStatuses());
   byId('stat-pending').textContent = currentBilling().filter(c => c.paymentStatus !== 'Sudah bayar' && c.status === statuses[0]).length;
@@ -365,7 +378,7 @@ function render() {
   const pages = Math.max(1, Math.ceil(visible.length / pageSize));
   page = Math.min(page, pages - 1);
   byId('count').textContent = visible.length + ' siklus tagihan ditampilkan';
-  byId('clear-filters').hidden = !selected && !search.value && workTab === 'all' && ownerTab === 'all' && byId('payment-filter').value === 'active';
+  byId('clear-filters').hidden = !selected && !search.value && workTab === 'all' && ownerTab === 'all' && byId('payment-filter').value === 'active' && !customerStatusFilter && !officerFilter;
   const list = byId('list');
   list.replaceChildren(...visible.slice(page * pageSize, (page + 1) * pageSize).map(c => makeCard(c, phoneCounts)));
   if (!visible.length) {
@@ -391,6 +404,8 @@ filter.addEventListener('change', () => setStatusFilter(filter.value));
 search.addEventListener('input', () => { page = 0; render(); });
 byId('clear-filters').addEventListener('click', () => {
   search.value = '';
+  customerStatusFilter = '';
+  officerFilter = '';
   workTab = 'all';
   ownerTab = 'all';
   byId('payment-filter').value = 'active';
@@ -489,7 +504,9 @@ function dueToday(customer) {
     actionable(customer));
 }
 function matchesWork(customer) {
-  if (workTab === 'today') return dueToday(customer);
+  if (workTab === 'today') return actionable(customer) && customer.reminder === todayKey();
+  if (workTab === 'overdue') return actionable(customer) && Boolean(customer.reminder && customer.reminder < todayKey());
+  if (workTab === 'due') return dueToday(customer);
   return workTab !== 'pending' || (actionable(customer) && customer.status === statuses[0]);
 }
 function showView(view) {
@@ -510,7 +527,7 @@ document.querySelectorAll('[data-work]').forEach(button => button.addEventListen
 }));
 document.querySelectorAll('[data-quick]').forEach(button => button.addEventListener('click', () => {
   showView('customers');
-  workTab = button.dataset.quick === 'today' ? 'today' : 'all';
+  workTab = button.dataset.quick === 'today' ? 'due' : 'all';
   byId('payment-filter').value = button.dataset.quick === 'installed' ? 'paid' : 'active';
   setStatusFilter(button.dataset.quick === 'pending' ? statuses[0] : '');
   jumpToCustomers();
@@ -554,7 +571,7 @@ byId('result-form').addEventListener('submit', event => {
     reminder: byId('result-date').value
   };
   const eventEntry = {id: crypto.randomUUID(), at: new Date().toISOString(),
-    officer: update.officer, status: update.status, note: update.note, reminder: update.reminder, paymentStatus: update.paymentStatus};
+    officer: activeOfficer || update.officer, status: update.status, note: update.note, reminder: update.reminder, paymentStatus: update.paymentStatus};
   const entries = readHistory(customer);
   update.history = JSON.stringify([...entries, eventEntry]);
   if (updateCustomer(customer, update, 'Hasil follow-up tersimpan.')) {
@@ -615,6 +632,7 @@ byId('history-new').addEventListener('click', () => {
 });
 document.querySelectorAll('[data-owner]').forEach(button => button.addEventListener('click', () => {
   ownerTab = button.dataset.owner;
+  officerFilter = '';
   page = 0;
   render();
   if (ownerTab === 'mine' && !activeOfficer) notify('Pilih petugas aktif untuk menampilkan pelanggan Anda.');
@@ -705,6 +723,7 @@ function matchesPayment(customer) {
   if (scope === 'fasum') return Billing.isFasum(customer);
   if (scope === 'excluded') return customer.customerStatus === 'PERANGKAT SUDAH DIAMBIL';
   if (!Billing.isEligible(customer)) return false;
+  if (scope === 'current') return true;
   if (scope === 'paid') return customer.paymentStatus === 'Sudah bayar';
   if (scope === 'verify') return customer.paymentStatus === 'Menunggu verifikasi';
   return customer.paymentStatus !== 'Sudah bayar';
@@ -841,3 +860,106 @@ function customerDisplayStatus(customer) {
   if (customer.customerStatus === 'ISOLIR') return {label:'Isolir',tone:'isolir'};
   return {label:customer.customerStatus || 'Arsip pemasangan',tone:'archive'};
 }
+
+function matchesExtraFilters(customer) {
+  if (officerFilter && customer.officer !== officerFilter) return false;
+  if (customerStatusFilter === 'FASUM') return Billing.isFasum(customer);
+  return !customerStatusFilter || (!Billing.isFasum(customer) && customer.customerStatus === customerStatusFilter);
+}
+function filterCount() {
+  return [byId('payment-filter').value !== 'active', Boolean(filter.value), workTab !== 'all',
+    ownerTab === 'mine' || Boolean(officerFilter), Boolean(customerStatusFilter)].filter(Boolean).length;
+}
+function renderFilterIndicator() {
+  const count = filterCount();
+  byId('filter-count').hidden = !count;
+  byId('filter-count').textContent = count;
+  byId('filter-indicator').hidden = !count;
+  byId('filter-indicator').textContent = count ? count + ' filter aktif' : '';
+}
+byId('open-filter').addEventListener('click', () => {
+  byId('draft-payment').replaceChildren(...Array.from(byId('payment-filter').options).map(option => new Option(option.text,option.value)));
+  byId('draft-status').replaceChildren(...Array.from(filter.options).map(option => new Option(option.text,option.value)));
+  byId('draft-officer').replaceChildren(new Option('Semua petugas',''),new Option('Pelanggan saya','mine'),...officers.map(name => new Option(name,name)));
+  byId('draft-payment').value = byId('payment-filter').value;
+  byId('draft-status').value = filter.value;
+  byId('draft-officer').value = ownerTab === 'mine' ? 'mine' : officerFilter;
+  byId('draft-customer-status').value = customerStatusFilter;
+  byId('draft-work').value = workTab;
+  byId('filter-dialog').showModal();
+});
+byId('close-filter').addEventListener('click', () => byId('filter-dialog').close());
+byId('reset-draft').addEventListener('click', () => {
+  byId('draft-payment').value = 'active';
+  byId('draft-status').value = '';
+  byId('draft-officer').value = '';
+  byId('draft-customer-status').value = '';
+  byId('draft-work').value = 'all';
+});
+byId('filter-form').addEventListener('submit', event => {
+  event.preventDefault();
+  byId('payment-filter').value = byId('draft-payment').value;
+  filter.value = byId('draft-status').value;
+  const selectedOfficer = byId('draft-officer').value;
+  ownerTab = selectedOfficer === 'mine' ? 'mine' : 'all';
+  officerFilter = selectedOfficer === 'mine' ? '' : selectedOfficer;
+  customerStatusFilter = byId('draft-customer-status').value;
+  // Selecting a customer exclusion also selects its matching archive.
+  if (customerStatusFilter === 'FASUM') byId('payment-filter').value = 'fasum';
+  if (customerStatusFilter === 'PERANGKAT SUDAH DIAMBIL') byId('payment-filter').value = 'excluded';
+  workTab = byId('draft-work').value;
+  page = 0;
+  byId('filter-dialog').close();
+  render();
+});
+function renderRace() {
+  const data = FollowupActivity.activity(customers, collectOfficers(officers, customers), activityPeriod);
+  byId('activity-total').textContent = data.total;
+  document.querySelectorAll('[data-period]').forEach(button => button.setAttribute('aria-pressed',button.dataset.period === activityPeriod));
+  const leader = data.ranking[0]?.count || 1;
+  const nodes = data.ranking.map((item,index) => {
+    const lane = document.createElement('article');
+    lane.className = 'race-lane';
+    lane.dataset.lane = index % 3;
+    const rank = document.createElement('span');
+    rank.className = 'race-rank';
+    rank.textContent = item.rank || '—';
+    const body = document.createElement('div');
+    body.className = 'race-body';
+    const heading = document.createElement('div');
+    heading.className = 'race-heading';
+    const name = document.createElement('strong');
+    name.textContent = item.name;
+    const count = document.createElement('span');
+    count.textContent = item.count + ' pelanggan';
+    heading.append(name,count);
+    const track = document.createElement('div');
+    track.className = 'race-track';
+    track.setAttribute('role','progressbar');
+    track.setAttribute('aria-label','Aktivitas ' + item.name);
+    track.setAttribute('aria-valuemin','0');
+    track.setAttribute('aria-valuemax',String(leader));
+    track.setAttribute('aria-valuenow',String(item.count));
+    const fill = document.createElement('div');
+    fill.className = 'race-fill';
+    fill.style.width = item.count / leader * 100 + '%';
+    const marker = document.createElement('span');
+    marker.className = 'race-marker';
+    marker.textContent = item.name.split(/\s+/).filter(Boolean).slice(0,2).map(word => Array.from(word)[0]).join('');
+    marker.style.left = item.count / leader * 100 + '%';
+    track.append(fill,marker);
+    body.append(heading,track);
+    lane.append(rank,body);
+    return lane;
+  });
+  byId('race-list').replaceChildren(...nodes);
+}
+document.querySelectorAll('[data-period]').forEach(button => button.addEventListener('click', () => {
+  activityPeriod = button.dataset.period;
+  renderRace();
+}));
+byId('open-officer-summary').addEventListener('click', () => {
+  renderOfficerSummary();
+  byId('officer-report-dialog').showModal();
+});
+byId('close-officer-summary').addEventListener('click', () => byId('officer-report-dialog').close());
