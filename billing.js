@@ -77,5 +77,10 @@
     const paymentStatus = automaticPayment(row);
     return paymentStatus === row.paymentStatus ? row : {...row, paymentStatus};
   }
-  root.Billing = {automaticPayment,normalizePayment,isFasum,statuses,legacyStatuses,payments,latest,normalizeRows,importDaily,isCurrent,isEligible};
+  function customerStatus(row) {
+    if (isFasum(row)) return 'FASUM';
+    if (isEligible(row) && row.paymentStatus === 'Sudah bayar') return 'AKTIF KEMBALI';
+    return row.customerStatus || '';
+  }
+  root.Billing = {customerStatus,automaticPayment,normalizePayment,isFasum,statuses,legacyStatuses,payments,latest,normalizeRows,importDaily,isCurrent,isEligible};
 })(globalThis);

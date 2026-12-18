@@ -635,3 +635,5 @@ dialog[open]::backdrop { opacity:1; }
 .automatic-payment > span {font-size:12px;font-weight:600;}
 .automatic-payment strong {font-size:15px;}
 .automatic-payment small {font-size:12px;line-height:1.6;color:#526581;}
+
+[data-customer-tone="active"] { --status-wash:#eefbf3; --status-fill:#d0f5df; --status-color:#08743f; }

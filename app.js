@@ -7,7 +7,7 @@ const defaultOfficers = [
   'Atika Ariyanti',
   'Indah Ajeng Lestari'
 ];
-const customerIcons = {"isolir": "<path d=\"m12 2 10 19H2Z\"/><path d=\"M12 8v6M12 17v1\"/>", "dismantle": "<path d=\"m12 2 10 6-10 6L2 8ZM2 12l10 6 10-6M2 16l10 6 10-6\"/>", "collected": "<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m7 12 3 3 7-7\"/>", "fasum": "<rect x=\"5\" y=\"2\" width=\"14\" height=\"20\" rx=\"1\"/><path d=\"M9 6h1m4 0h1M9 10h1m4 0h1M9 14h1m4 0h1M10 22v-4h4v4\"/>", "archive": "<rect x=\"5\" y=\"4\" width=\"14\" height=\"18\" rx=\"2\"/><rect x=\"9\" y=\"2\" width=\"6\" height=\"4\" rx=\"1\"/><path d=\"M9 11h6M9 15h6M9 19h4\"/>"};
+const customerIcons = {"active":"<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"m8 12 3 3 5-6\"/>","isolir": "<path d=\"m12 2 10 19H2Z\"/><path d=\"M12 8v6M12 17v1\"/>", "dismantle": "<path d=\"m12 2 10 6-10 6L2 8ZM2 12l10 6 10-6M2 16l10 6 10-6\"/>", "collected": "<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m7 12 3 3 7-7\"/>", "fasum": "<rect x=\"5\" y=\"2\" width=\"14\" height=\"20\" rx=\"1\"/><path d=\"M9 6h1m4 0h1M9 10h1m4 0h1M9 14h1m4 0h1M10 22v-4h4v4\"/>", "archive": "<rect x=\"5\" y=\"4\" width=\"14\" height=\"18\" rx=\"2\"/><rect x=\"9\" y=\"2\" width=\"6\" height=\"4\" rx=\"1\"/><path d=\"M9 11h6M9 15h6M9 19h4\"/>"};
 const storageKey = 'starlite-follow-up-v1';
 const byId = id => document.getElementById(id);
 const filter = byId('filter');
@@ -868,7 +868,9 @@ byId('detail-result').addEventListener('click', () => {
 });
 
 function customerDisplayStatus(customer) {
-  if (Billing.isFasum(customer)) return {label:'Fasum',tone:'fasum'};
+  const status = Billing.customerStatus(customer);
+  if (status === 'AKTIF KEMBALI') return {label:'Aktif kembali',tone:'active'};
+  if (status === 'FASUM') return {label:'Fasum',tone:'fasum'};
   if (customer.customerStatus === 'PERANGKAT SIAP DIAMBIL') return {label:'Dismantle',tone:'dismantle'};
   if (customer.customerStatus === 'PERANGKAT SUDAH DIAMBIL') return {label:'Perangkat sudah diambil',tone:'collected'};
   if (customer.customerStatus === 'ISOLIR') return {label:'Isolir',tone:'isolir'};
@@ -878,7 +880,7 @@ function customerDisplayStatus(customer) {
 function matchesExtraFilters(customer) {
   if (officerFilter && customer.officer !== officerFilter) return false;
   if (customerStatusFilter === 'FASUM') return Billing.isFasum(customer);
-  return !customerStatusFilter || (!Billing.isFasum(customer) && customer.customerStatus === customerStatusFilter);
+  return !customerStatusFilter || Billing.customerStatus(customer) === customerStatusFilter;
 }
 function filterCount() {
   return [byId('payment-filter').value !== 'active', Boolean(filter.value), workTab !== 'all',
@@ -918,7 +920,8 @@ byId('filter-form').addEventListener('submit', event => {
   ownerTab = selectedOfficer === 'mine' ? 'mine' : 'all';
   officerFilter = selectedOfficer === 'mine' ? '' : selectedOfficer;
   customerStatusFilter = byId('draft-customer-status').value;
-  // Selecting a customer exclusion also selects its matching archive.
+  // Match the payment scope to the selected customer status.
+  if (customerStatusFilter === 'AKTIF KEMBALI') byId('payment-filter').value = 'paid';
   if (customerStatusFilter === 'FASUM') byId('payment-filter').value = 'fasum';
   if (customerStatusFilter === 'PERANGKAT SUDAH DIAMBIL') byId('payment-filter').value = 'excluded';
   workTab = byId('draft-work').value;

@@ -92,3 +92,20 @@ test('payment derives from follow-up while paid and excluded records are preserv
   assert.equal(reopened.paymentStatus,'Menunggu verifikasi');
   assert.equal(B.automaticPayment({...willing,billingType:'Fasum'}),'Belum bayar');
 });
+
+test('paid customers become active again and reimport restores source status without losing work', () => {
+  const original = B.importDaily([], [row('001'),row('002','1','PERANGKAT SIAP DIAMBIL'),row('003')],at).customers;
+  Object.assign(original[0],{status:'Bersedia lanjut',note:'Janji bayar',officer:'Siti',history:'[{"id":"old"}]'});
+  const paid = B.importDaily(original,[row('003')],at).customers;
+  assert.equal(B.customerStatus(paid[0]),'AKTIF KEMBALI');
+  assert.equal(B.customerStatus(paid[1]),'AKTIF KEMBALI');
+  assert.equal(paid[0].customerStatus,'ISOLIR');
+  assert.equal(B.customerStatus({...paid[0],billingType:'Fasum'}),'FASUM');
+  assert.equal(B.customerStatus({...paid[0],customerStatus:'PERANGKAT SUDAH DIAMBIL'}),'PERANGKAT SUDAH DIAMBIL');
+  assert.equal(B.customerStatus({customerStatus:'ISOLIR',paymentStatus:'Sudah bayar'}),'ISOLIR');
+  const reopened=B.importDaily(paid,[row('001'),row('002','1','PERANGKAT SIAP DIAMBIL'),row('003')],at).customers;
+  assert.equal(B.customerStatus(reopened[0]),'ISOLIR');
+  assert.equal(B.customerStatus(reopened[1]),'PERANGKAT SIAP DIAMBIL');
+  assert.equal(reopened[0].note,'Janji bayar');
+  assert.equal(reopened[0].history,'[{"id":"old"}]');
+});
