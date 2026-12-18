@@ -63,7 +63,7 @@ try {
   const stored = localStorage.getItem(storageKey);
   if (stored) {
     const data = validateBackup(JSON.parse(stored));
-    customers = data.customers;
+    customers = data.customers.map(Billing.normalizePayment);
     if (syncEndpoint && data.connection?.endpoint === syncEndpoint &&
         typeof data.connection.token === 'string' && Array.isArray(data.connection.pending)) {
       connection = data.connection;
@@ -85,6 +85,7 @@ function savedData(records = customers, names = officers, active = activeOfficer
 }
 
 function persist(next, message, names = officers, active = activeOfficer) {
+  next = next.map(Billing.normalizePayment);
   if (!storageAvailable) {
     notify('Penyimpanan browser belum tersedia. Coba buka aplikasi di browser lain.');
     return false;
@@ -541,13 +542,16 @@ function openResult(id) {
   if (!customer || !actionable(customer)) return;
   editingId = id;
   byId('result-name').textContent = customer.name + ' · ID ' + customer.customerId + ' · Billing ke-' + customer.billingCycle;
-  byId('result-payment').value = customer.paymentStatus;
+  byId('result-payment').textContent = Billing.automaticPayment(customer);
   const choices = statuses.map((status, index) => {
     const label = document.createElement('label');
     const radio = document.createElement('input');
     radio.type = 'radio';
     radio.name = 'result-status';
     radio.value = status;
+    radio.addEventListener('change', () => {
+      byId('result-payment').textContent = Billing.automaticPayment({...customer, status});
+    });
     radio.required = true;
     radio.checked = status === customer.status;
     label.dataset.tone = index;
@@ -566,7 +570,6 @@ byId('result-form').addEventListener('submit', event => {
   const customer = customers.find(c => c.id === editingId);
   if (!customer || !actionable(customer)) return;
   const update = {
-    paymentStatus: byId('result-payment').value,
     handlingOfficer: '',
     handlingUntil: '',
     status: byId('result-form').elements['result-status'].value,
@@ -574,6 +577,7 @@ byId('result-form').addEventListener('submit', event => {
     note: byId('result-note').value,
     reminder: byId('result-date').value
   };
+  update.paymentStatus = Billing.automaticPayment({...customer, ...update});
   const eventEntry = {id: crypto.randomUUID(), at: new Date().toISOString(),
     officer: activeOfficer || update.officer, status: update.status, note: update.note, reminder: update.reminder, paymentStatus: update.paymentStatus};
   const entries = readHistory(customer);

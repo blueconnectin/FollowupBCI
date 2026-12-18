@@ -26,6 +26,7 @@ test('authoritative daily import uses current follow-up and rejects stale revisi
   const first = data.customers[0];
   response = await call('/state','PATCH',{revision:1,changes:[{id:first.id,status:'Bersedia lanjut',officer:'Siti',note:'Janji bayar'}],officers:[]});
   assert.equal(response.status,200);
+  assert.equal((await response.json()).customers[0].paymentStatus,'Menunggu verifikasi');
   response = await call('/billing-import','PATCH',{revision:1,rows:[source('001')]});
   assert.equal(response.status,409);
   response = await call('/billing-import','PATCH',{revision:2,rows:[source('001')]});
@@ -38,4 +39,15 @@ test('authoritative daily import uses current follow-up and rejects stale revisi
   response = await call('/billing-import','PATCH',{revision:3,rows:[]});
   assert.equal(response.status,400);
   assert.equal(state.revision,3);
+  response = await call('/state','PATCH',{revision:3,changes:[{id:first.id,paymentStatus:'Sudah bayar'}],officers:[]});
+  data = await response.json();
+  assert.equal(data.customers[0].paymentStatus,'Menunggu verifikasi');
+  response = await call('/state','PATCH',{revision:4,changes:[{id:first.id,status:'Masih mikir-mikir',paymentStatus:'Menunggu verifikasi'},
+    {id:data.customers[1].id,paymentStatus:'Belum bayar'}],officers:[]});
+  data = await response.json();
+  assert.equal(data.customers[0].paymentStatus,'Belum bayar');
+  assert.equal(data.customers[1].paymentStatus,'Sudah bayar');
+  state.data.customers[0].status = 'Bersedia lanjut';
+  response = await call('/state');
+  assert.equal((await response.json()).customers[0].paymentStatus,'Menunggu verifikasi');
 });

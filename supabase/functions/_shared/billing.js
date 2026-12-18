@@ -45,7 +45,7 @@
       const old = existing.get(id);
       const fasum = isFasum(source);
       const excluded = fasum || source.customerStatus === 'PERANGKAT SUDAH DIAMBIL';
-      const paymentStatus = old?.paymentStatus === 'Menunggu verifikasi' ? 'Menunggu verifikasi' : 'Belum bayar';
+      const paymentStatus = old?.status === statuses[2] ? 'Menunggu verifikasi' : 'Belum bayar';
       const row = {
         ...(old || {status:statuses[0],note:'',reminder:'',updated:'',officer:previousCycle?.officer || '',history:'[]'}),
         ...source, id, paymentStatus: excluded ? (old?.paymentStatus || 'Belum bayar') : paymentStatus,
@@ -68,5 +68,14 @@
   }
   function isCurrent(row, records) { return latest(records).get(row.customerId)?.id === row.id; }
   function isEligible(row) { return Boolean(row.customerId && !isFasum(row) && row.customerStatus !== 'PERANGKAT SUDAH DIAMBIL'); }
-  root.Billing = {isFasum,statuses,legacyStatuses,payments,latest,normalizeRows,importDaily,isCurrent,isEligible};
+  // Paid is confirmed only by the daily source; other payment states follow the follow-up result.
+  function automaticPayment(row) {
+    if (!isEligible(row) || row.paymentStatus === 'Sudah bayar') return row.paymentStatus;
+    return row.status === statuses[2] ? 'Menunggu verifikasi' : 'Belum bayar';
+  }
+  function normalizePayment(row) {
+    const paymentStatus = automaticPayment(row);
+    return paymentStatus === row.paymentStatus ? row : {...row, paymentStatus};
+  }
+  root.Billing = {automaticPayment,normalizePayment,isFasum,statuses,legacyStatuses,payments,latest,normalizeRows,importDaily,isCurrent,isEligible};
 })(globalThis);

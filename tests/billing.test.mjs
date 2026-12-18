@@ -50,7 +50,7 @@ test('empty, duplicate, incomplete, unknown status and stale cycle are rejected 
 test('verification and legacy records survive daily import', () => {
   const legacy={id:'legacy',name:'Lama',status:'Sudah dipasang Starlite'};
   const current=B.importDaily([legacy],[row('001')],at).customers;
-  current[1].paymentStatus='Menunggu verifikasi';
+  current[1].status='Bersedia lanjut';
   const next=B.importDaily(current,[row('001')],at).customers;
   assert.equal(next[0],legacy);
   assert.equal(next[1].paymentStatus,'Menunggu verifikasi');
@@ -78,4 +78,17 @@ test('regular customer changed to FASUM exits collection without losing previous
   assert.equal(next.customers[0].status,'Bersedia lanjut');
   assert.equal(next.customers[0].note,'Lama');
   assert.equal(next.stats.paid,0);
+});
+
+test('payment derives from follow-up while paid and excluded records are preserved', () => {
+  const customer = B.importDaily([], [row('001'),row('002')], at).customers[0];
+  for (const status of B.statuses) {
+    assert.equal(B.automaticPayment({...customer,status}), status === 'Bersedia lanjut' ? 'Menunggu verifikasi' : 'Belum bayar');
+  }
+  const willing = {...customer,status:'Bersedia lanjut'};
+  const paid = B.importDaily([willing],[row('002')],at).customers.find(c=>c.id===willing.id);
+  assert.equal(B.normalizePayment(paid).paymentStatus,'Sudah bayar');
+  const reopened = B.importDaily([paid],[row('001')],at).customers[0];
+  assert.equal(reopened.paymentStatus,'Menunggu verifikasi');
+  assert.equal(B.automaticPayment({...willing,billingType:'Fasum'}),'Belum bayar');
 });

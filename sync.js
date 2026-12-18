@@ -66,6 +66,7 @@ function showSync(message) {
 }
 
 function applyTeamState(data, link) {
+  data = {...data, customers:data.customers.map(Billing.normalizePayment)};
   const names = collectOfficers(data.officers, data.customers);
   const active = names.includes(activeOfficer) ? activeOfficer : '';
   writeCache(data.customers, names, active, link);

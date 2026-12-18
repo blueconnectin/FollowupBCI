@@ -117,7 +117,7 @@ function cleanRecord(input) {
   return row;
 }
 
-function mergeState(current, changes, officers) {
+function mergeState(current, changes, officers, dailyImport = false) {
   const records = new Map(current.customers.map(record => [record.id, record]));
   for (const change of changes) {
     const patch = cleanRecord(change);
@@ -145,6 +145,11 @@ function mergeState(current, changes, officers) {
     if (record.customerId && (!/^\d+$/.test(record.billingCycle) ||
         !['ISOLIR','PERANGKAT SIAP DIAMBIL','PERANGKAT SUDAH DIAMBIL'].includes(record.customerStatus) ||
         !globalThis.Billing.payments.includes(record.paymentStatus))) throw new Error('invalid');
+    if (globalThis.Billing.isEligible(record)) {
+      // Ignore manual payment patches from older clients. Only a daily import confirms payment.
+      if (!dailyImport && previous) record.paymentStatus = previous.paymentStatus;
+      record.paymentStatus = globalThis.Billing.automaticPayment(record);
+    }
     records.set(record.id, record);
   }
   return {customers:[...records.values()], officers:[...new Set([...current.officers, ...officers])]};
@@ -152,7 +157,8 @@ function mergeState(current, changes, officers) {
 
 async function teamState(request, query, dailyImport = false) {
   const [row] = await query('followup_state', {id:'eq.1',select:'revision,data'});
-  const current = row?.data ?? {customers:[], officers:[]};
+  const stored = row?.data ?? {customers:[], officers:[]};
+  const current = {...stored, customers:stored.customers.map(globalThis.Billing.normalizePayment)};
   if (request.method === 'GET') return respond({revision:row?.revision ?? 0, ...current});
   if (request.method !== 'PATCH') return respond({error:'Metode tidak tersedia.'}, 405);
 
@@ -174,7 +180,7 @@ async function teamState(request, query, dailyImport = false) {
     return respond({error:'Perubahan tidak valid.'}, 400);
   }
   if ((row?.revision ?? 0) !== revision) return respond({error:'Data tim sudah berubah.'}, 409);
-  const merged = mergeState(current, changes, officers);
+  const merged = mergeState(current, changes, officers, dailyImport);
   if (dailyImport) merged.lastImport = {at:new Date().toISOString(), filename:String(payload.filename || '').slice(0,240), ...importStats};
   else if (current.lastImport) merged.lastImport = current.lastImport;
   if (new TextEncoder().encode(JSON.stringify(merged)).length > 8000000) return respond({error:'Ukuran data tim melebihi kapasitas.'}, 413);

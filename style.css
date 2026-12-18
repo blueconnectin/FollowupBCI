@@ -630,3 +630,8 @@ dialog[open]::backdrop { opacity:1; }
   button:active:not(:disabled),.button:active:not([aria-disabled="true"]) { transform:none; }
   .bottom-nav button[aria-current="page"] .ui-icon { transform:none; }
 }
+
+.automatic-payment {display:grid;gap:6px;padding:14px 16px;border-radius:14px;background:#eff6ff;color:#1e40af;margin:12px 0 16px;}
+.automatic-payment > span {font-size:12px;font-weight:600;}
+.automatic-payment strong {font-size:15px;}
+.automatic-payment small {font-size:12px;line-height:1.6;color:#526581;}
