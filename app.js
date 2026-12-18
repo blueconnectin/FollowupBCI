@@ -7,6 +7,7 @@ const defaultOfficers = [
   'Atika Ariyanti',
   'Indah Ajeng Lestari'
 ];
+const customerIcons = {"isolir": "<path d=\"m12 2 10 19H2Z\"/><path d=\"M12 8v6M12 17v1\"/>", "dismantle": "<path d=\"m12 2 10 6-10 6L2 8ZM2 12l10 6 10-6M2 16l10 6 10-6\"/>", "collected": "<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m7 12 3 3 7-7\"/>", "fasum": "<rect x=\"5\" y=\"2\" width=\"14\" height=\"20\" rx=\"1\"/><path d=\"M9 6h1m4 0h1M9 10h1m4 0h1M9 14h1m4 0h1M10 22v-4h4v4\"/>", "archive": "<rect x=\"5\" y=\"4\" width=\"14\" height=\"18\" rx=\"2\"/><rect x=\"9\" y=\"2\" width=\"6\" height=\"4\" rx=\"1\"/><path d=\"M9 11h6M9 15h6M9 19h4\"/>"};
 const storageKey = 'starlite-follow-up-v1';
 const byId = id => document.getElementById(id);
 const filter = byId('filter');
@@ -262,6 +263,21 @@ function makeCard(customer, phoneCounts) {
   card.querySelector('.customer-name').addEventListener('click', () => openDetail(customer.id));
   card.querySelector('.view-detail').addEventListener('click', () => openDetail(customer.id));
   updateStatusChip(card, customer.status);
+  const displayStatus = customerDisplayStatus(customer);
+  const statusRow = card.querySelector('.customer-status-row');
+  statusRow.dataset.customerTone = displayStatus.tone;
+  card.querySelector('.customer-status-badge strong').textContent = displayStatus.label;
+  card.querySelector('.customer-status-badge svg').innerHTML = customerIcons[displayStatus.tone];
+  const closed = !actionable(customer);
+  card.classList.toggle('closed-card', closed);
+  card.querySelector('.followup-facts').hidden = closed;
+  card.querySelector('.card-buttons').hidden = closed;
+  const closedMessage = card.querySelector('.closed-message');
+  closedMessage.hidden = !closed;
+  closedMessage.textContent = Billing.isFasum(customer) ? 'Tidak ditagih'
+    : customer.paymentStatus === 'Sudah bayar' ? 'Pembayaran selesai'
+    : customer.customerStatus === 'PERANGKAT SUDAH DIAMBIL' ? 'Tindak lanjut ditutup'
+    : 'Arsip siklus sebelumnya';
   const billing = card.querySelector('.billing-info');
   billing.textContent = customer.customerId
     ? 'ID ' + customer.customerId + ' · Billing ke-' + customer.billingCycle
@@ -278,7 +294,7 @@ function makeCard(customer, phoneCounts) {
     const message = 'Halo, saya dari Blue Connect Indonesia. Kami ingin menindaklanjuti pembayaran layanan internet untuk ID pelanggan ' + customer.customerId + ', billing ke-' + customer.billingCycle + '. Mohon konfirmasi pembayaran atau rencana kelanjutan layanannya. Terima kasih.';
     chat.href = 'https://wa.me/' + phone + '?text=' + encodeURIComponent(message);
   } else {
-    chat.textContent = actionable(customer) ? 'Nomor perlu diperiksa' : 'Tindak lanjut ditutup';
+    chat.querySelector('span').textContent = actionable(customer) ? 'Nomor perlu diperiksa' : 'Tindak lanjut ditutup';
     chat.removeAttribute('target');
   }
 
@@ -311,7 +327,7 @@ function makeCard(customer, phoneCounts) {
     synchronize();
   });
   card.querySelector('.view-history').addEventListener('click', () => openHistory(customer.id));
-  card.querySelector('.assigned').textContent = 'Petugas: ' + (customer.officer || 'Belum ditetapkan');
+  card.querySelector('.assigned span').textContent = (customer.officer || 'Belum ditetapkan');
   card.querySelector('.edit-result').addEventListener('click', () => openResult(customer.id));
   updateCardMeta(card, customer);
   return card;
@@ -606,6 +622,7 @@ document.querySelectorAll('[data-owner]').forEach(button => button.addEventListe
 byId('active-officer').addEventListener('change', () => { page = 0; render(); });
 
 byId('stat-followup').parentElement.addEventListener('click', () => {
+  showView('customers');
   workTab = 'pending';
   page = 0;
   render();
@@ -762,7 +779,7 @@ function renderDetail() {
       ['Nomor WhatsApp', customer.phone],
       ['Alamat lengkap', customer.address],
       ['Wilayah', customer.area],
-      ['Status pelanggan', customer.customerStatus],
+      ['Status pelanggan', customerDisplayStatus(customer).label],
       ['Jenis billing', customer.billingType]
     ]],
     ['Siklus dan pembayaran', [
@@ -816,3 +833,11 @@ byId('detail-result').addEventListener('click', () => {
   byId('customer-detail').close();
   openResult(detailId);
 });
+
+function customerDisplayStatus(customer) {
+  if (Billing.isFasum(customer)) return {label:'Fasum',tone:'fasum'};
+  if (customer.customerStatus === 'PERANGKAT SIAP DIAMBIL') return {label:'Dismantle',tone:'dismantle'};
+  if (customer.customerStatus === 'PERANGKAT SUDAH DIAMBIL') return {label:'Perangkat sudah diambil',tone:'collected'};
+  if (customer.customerStatus === 'ISOLIR') return {label:'Isolir',tone:'isolir'};
+  return {label:customer.customerStatus || 'Arsip pemasangan',tone:'archive'};
+}
