@@ -78,7 +78,7 @@ function applyTeamState(data, link) {
 }
 
 function editingCustomer() {
-  if (document.querySelector('#result-dialog[open], #history-dialog[open]')) return true;
+  if (document.querySelector('#result-dialog[open], #history-dialog[open], #import-preview[open]')) return true;
   return document.activeElement?.matches('#list input, #list textarea, #list select') ||
     Array.from(document.querySelectorAll('#list details[open] textarea, #list details[open] input'))
       .some(field => field.value !== field.defaultValue);

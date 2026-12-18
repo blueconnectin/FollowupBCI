@@ -4,17 +4,18 @@
 <meta charset="utf-8">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Pantau follow-up pelanggan Starlite dan buka percakapan WhatsApp.">
-<title>Follow-up Starlite</title>
-<link rel="stylesheet" href="style.css?v=11">
+<meta name="description" content="Pantau pembayaran dan tindak lanjut pelanggan Blue Connect Indonesia.">
+<title>Follow-up Pembayaran</title>
+<link rel="stylesheet" href="style.css?v=12">
 <script defer src="exceljs.min.js"></script>
+<script defer src="billing.js?v=1"></script>
 <script defer src="sync-config.js?v=1"></script>
-<script defer src="sync.js?v=7"></script>
-<script defer src="app.js?v=14"></script>
+<script defer src="sync.js?v=8"></script>
+<script defer src="app.js?v=15"></script>
 </head>
 <body>
 <main class="wrap">
-<section class="dashboard-head"><div class="dashboard-title"><div><h1>Follow-up Starlite</h1><p class="company-name">Blue Connect Indonesia</p></div><span id="sync-brief" role="status"></span></div>
+<section class="dashboard-head"><div class="dashboard-title"><div><h1>Follow-up Pembayaran</h1><p class="company-name">Blue Connect Indonesia</p></div><span id="sync-brief" role="status"></span></div>
 <label>Petugas aktif<select id="active-officer" aria-describedby="officer-help"></select></label>
 <span id="officer-help" class="visually-hidden">Dicatat untuk pelanggan yang belum mempunyai petugas.</span>
 </section>
@@ -27,7 +28,7 @@
 </section><div class="quick-stats">
 <button data-quick="pending">Belum dihubungi<strong id="stat-pending">0</strong></button>
 <button data-quick="today">Hari ini<strong id="stat-today">0</strong></button>
-<button data-quick="installed">Terpasang<strong id="stat-installed">0</strong></button>
+<button data-quick="installed">Sudah bayar<strong id="stat-installed">0</strong></button>
 </div><section class="overview" aria-labelledby="overview-title">
   <h2 id="overview-title">Ringkasan status</h2>
   <div id="summary" class="summary"></div>
@@ -63,12 +64,12 @@
 <h2 id="customer-title" class="visually-hidden" tabindex="-1">Pelanggan</h2>
 <div class="owner-tabs" role="group" aria-label="Pembagian pelanggan"><button data-owner="mine">Pelanggan saya</button><button data-owner="all">Semua petugas</button></div>
 <div class="filters" id="customer-filters" role="search" aria-label="Cari dan saring pelanggan">
-<label class="search-field"><span class="visually-hidden">Cari pelanggan</span><span class="search-symbol" aria-hidden="true">⌕</span><input id="search" type="search" placeholder="Cari nama atau alamat"></label>
+<label class="search-field"><span class="visually-hidden">Cari pelanggan</span><span class="search-symbol" aria-hidden="true">⌕</span><input id="search" type="search" placeholder="Cari nama, ID, nomor, atau alamat"></label>
 </div>
 <div class="assignment-stats"><div>Ditugaskan<strong id="stat-assigned">0</strong></div><button data-work-stat="pending">Perlu dihubungi<strong id="stat-followup">0</strong></button></div>
 <section class="customer-filter-panel" aria-label="Filter pelanggan">
 <div class="filter-panel-head"><h3>Filter pelanggan</h3><button id="clear-filters" type="button" hidden>Reset filter</button></div>
-<div class="filter-panel-controls"><label>Status follow-up<select id="filter"></select></label>
+<div class="filter-panel-controls"><label>Pembayaran / arsip<select id="payment-filter"><option value="active">Belum bayar &amp; menunggu verifikasi</option><option value="paid">Sudah bayar</option><option value="verify">Menunggu verifikasi</option><option value="excluded">Perangkat sudah diambil</option><option value="history">Semua siklus penagihan</option><option value="legacy">Arsip pemasangan lama</option></select></label><label>Status follow-up<select id="filter"></select></label>
 <div class="schedule-filter"><span>Jadwal tindak lanjut</span><div class="work-tabs" role="group" aria-label="Daftar tindak lanjut"><button data-work="all">Semua</button><button data-work="pending">Perlu dihubungi</button><button data-work="today">Hari ini &amp; terlewat</button></div></div></div>
 <p id="count" aria-live="polite"></p>
 </section>
@@ -81,11 +82,12 @@
 </nav>
 </section>
 </main>
+<dialog id="import-preview" aria-labelledby="import-title"><h2 id="import-title">Preview impor harian</h2><p id="import-preview-text"></p><p>Pelanggan yang hilang dari daftar terbaru akan ditandai sudah bayar. Data follow-up pemasangan lama tersedia di arsip.</p><label class="complete-import"><input id="import-complete" type="checkbox">Saya memastikan file ini adalah daftar lengkap dan terbaru seluruh pelanggan yang belum bayar.</label><div class="settings-actions"><button id="cancel-import">Batal</button><button id="confirm-import" disabled>Simpan impor</button></div></dialog>
 <dialog id="history-dialog" aria-labelledby="history-title"><div class="sheet-head"><h2 id="history-title">Riwayat follow-up</h2><button id="close-history" aria-label="Tutup riwayat">×</button></div><div class="history-customer"><h3 id="history-name"></h3><p id="history-phone"></p><p>Status saat ini <span id="history-current" class="status-chip"></span></p></div><div id="history-list"></div><button id="history-new" class="save-result">Catat follow-up baru</button></dialog>
 <nav class="bottom-nav" aria-label="Navigasi utama"><button data-view="customers"><span aria-hidden="true">⌂</span>Pelanggan</button><button data-view="summary"><span aria-hidden="true">▥</span>Ringkasan</button><button data-view="settings"><span aria-hidden="true">⚙︎</span>Pengaturan</button></nav>
 <dialog id="result-dialog" aria-labelledby="result-title">
 <form id="result-form"><div class="sheet-head"><h2 id="result-title">Hasil follow-up</h2><button id="close-result" type="button" aria-label="Tutup">×</button></div>
-<p id="result-name"></p><fieldset id="result-statuses"><legend class="visually-hidden">Status follow-up</legend></fieldset>
+<p id="result-name"></p><label>Status pembayaran<select id="result-payment"><option>Belum bayar</option><option>Menunggu verifikasi</option></select></label><fieldset id="result-statuses"><legend class="visually-hidden">Status follow-up</legend></fieldset>
 <label>Petugas follow-up<select id="result-officer"></select></label>
 <label>Catatan<textarea id="result-note" rows="2" maxlength="2000"></textarea></label>
 <label>Follow-up berikutnya<input id="result-date" type="date"></label>
@@ -95,7 +97,7 @@
 <article class="card">
 <div class="card-head"><h3></h3><span class="status-chip"></span></div><p class="handling" hidden></p><p class="phone"></p>
 <div class="identity"><p class="address" hidden><span></span></p><p class="area"></p><p class="duplicate" hidden>Nomor dipakai lebih dari satu entri</p></div>
-<p class="assigned"></p>
+<p class="billing-info"></p><p class="payment-chip"></p><p class="billing-dates"></p><p class="assigned"></p>
 <div class="card-buttons"><a class="button wa" target="_blank" rel="noopener noreferrer">WhatsApp</a><button class="edit-result">Ubah status</button></div>
 <button class="view-history">Lihat riwayat</button><p class="meta" hidden></p>
 </article>

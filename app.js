@@ -1,13 +1,7 @@
 'use strict';
 
-const statuses = [
-  'Belum di-follow up',
-  'Sudah dihubungi, belum ada jawaban',
-  'Bersedia pasang',
-  'Tidak bersedia',
-  'Masih mikir-mikir',
-  'Sudah dipasang Starlite'
-];
+const statuses = Billing.statuses;
+const supportedStatuses = [...statuses, ...Billing.legacyStatuses];
 const defaultOfficers = [
   'Siti Qodriatul Laela',
   'Atika Ariyanti',
@@ -29,6 +23,8 @@ let historyId = '';
 let editingId = '';
 let storageAvailable = true;
 let noticeTimer;
+let indexedCustomers = null;
+let latestBillingIndex = new Map();
 
 function notify(message) {
   const notice = byId('notice');
@@ -44,7 +40,7 @@ function validateBackup(data) {
         ['id','name','phone','area','note','reminder','updated'].some(k => typeof c[k] !== 'string') ||
         (c.officer !== undefined && typeof c.officer !== 'string') ||
         (c.address !== undefined && typeof c.address !== 'string') ||
-        !statuses.includes(c.status) ||
+        !supportedStatuses.includes(c.status) ||
         (c.reminder && !/^\d{4}-\d{2}-\d{2}$/.test(c.reminder)) ||
         (c.updated && !Number.isFinite(Date.parse(c.updated)))) ||
       new Set(data.customers.map(c => c.id)).size !== data.customers.length) {
@@ -107,33 +103,30 @@ function persist(next, message, names = officers, active = activeOfficer) {
 async function readExcel(buffer) {
   const workbook = new ExcelJS.Workbook();
   await workbook.xlsx.load(buffer);
-  const sheet = workbook.getWorksheet('Data Pelanggan') || workbook.worksheets[0];
-  if (!sheet) throw new Error('Berkas Excel tidak berisi lembar data.');
+  const sheet = workbook.worksheets[0];
+  if (!sheet) throw new Error('Excel tidak berisi lembar data.');
+  const header = [];
+  sheet.getRow(1).eachCell((cell, number) => { header[number - 1] = cell.text.trim().toLowerCase(); });
+  const required = ['id pelanggan','nama pelanggan','nomor pelanggan','billing ke-','status pelanggan'];
+  if (required.some(field => !header.includes(field))) throw new Error('Kolom ID Pelanggan, Nama Pelanggan, Nomor Pelanggan, Billing ke-, dan Status Pelanggan wajib tersedia.');
   const rows = [];
-  sheet.eachRow(row => {
-    rows.push(Array.from({length: row.cellCount}, (_, index) => row.getCell(index + 1).text));
+  sheet.eachRow((row, number) => {
+    if (number === 1) return;
+    const get = field => {
+      const index = header.indexOf(field);
+      return index < 0 ? '' : row.getCell(index + 1).text.trim();
+    };
+    if (!row.values.some(value => value !== null && value !== undefined && String(value).trim())) return;
+    rows.push({
+      customerId:get('id pelanggan'), billingCycle:get('billing ke-'),
+      name:get('nama pelanggan'), phone:get('nomor pelanggan'), address:get('alamat'),
+      area:['kelurahan','kecamatan','kota/kabupaten','provinsi'].map(get).filter(Boolean).join(', '),
+      customerStatus:get('status pelanggan').toUpperCase(), billingType:get('billing status'),
+      internetStart:get('tanggal internet mulai'), internetEnd:get('tanggal internet berakhir'),
+      isolationDate:get('tanggal isolir'), isolationDays:get('lama isolir (hari)')
+    });
   });
-  const [header = [], ...dataRows] = rows;
-  const columns = header.map(value => String(value).trim().toLowerCase());
-  if (!columns.includes('nama') || !columns.includes('no hp')) {
-    throw new Error('Berkas Excel perlu memiliki kolom Nama dan No HP.');
-  }
-
-  const occurrences = new Map();
-  const imported = [];
-  for (const row of dataRows) {
-    const get = field => String(row[columns.indexOf(field)] ?? '').trim();
-    const name = get('nama');
-    const phone = get('no hp');
-    if (!name && !phone) continue;
-    const area = [get('kelurahan/desa'), get('kecamatan'), get('kab/kota'), get('provinsi')].filter(Boolean).join(', ');
-    const key = JSON.stringify([name.toLowerCase(), normalizePhone(phone) || phone, area.toLowerCase()]);
-    const occurrence = (occurrences.get(key) || 0) + 1;
-    occurrences.set(key, occurrence);
-    imported.push({id: JSON.stringify([key, occurrence]), name, phone, area, address: get('alamat'), status: statuses[0], note: '', reminder: '', updated: ''});
-  }
-  if (!imported.length) throw new Error('Berkas tidak berisi entri pelanggan.');
-  return imported;
+  return Billing.normalizeRows(rows);
 }
 
 function normalizePhone(value) {
@@ -159,7 +152,16 @@ function importRows(incoming, fromBackup, current = customers) {
     const address = fromBackup
       ? (followUp.address ?? existing.address ?? row.address)
       : (row.address || existing.address || row.address);
-    merged.set(row.id, {...followUp, address, officer: followUp.officer ?? existing.officer ?? row.officer});
+    const mergedRow = {...followUp, address, officer: followUp.officer ?? existing.officer ?? row.officer};
+    if (existing.customerId) {
+      for (const field of ['customerId','billingCycle','customerStatus','paymentStatus','closeReason','lastSeen','paidAt',
+        'name','phone','area','address','internetStart','internetEnd','isolationDate','isolationDays','billingType']) {
+        if (existing[field] !== undefined) mergedRow[field] = existing[field];
+      }
+      const events = new Map([...readHistory(existing), ...readHistory(row)].map(event => [event.id, event]));
+      mergedRow.history = JSON.stringify([...events.values()]);
+    }
+    merged.set(row.id, mergedRow);
   }
   return [...merged.values()];
 }
@@ -172,7 +174,7 @@ function setStatusFilter(value) {
 
 function renderSummary(counts) {
   renderOfficerSummary();
-  const total = customers.length;
+  const total = currentBilling().length;
   const followedUp = total - (counts.get(statuses[0]) || 0);
   const percent = total ? Math.round(followedUp / total * 100) : 0;
   byId('progress').value = percent;
@@ -258,6 +260,15 @@ function makeCard(customer, phoneCounts) {
   const name = customer.name || 'Tanpa nama';
   card.querySelector('h3').textContent = name;
   updateStatusChip(card, customer.status);
+  const billing = card.querySelector('.billing-info');
+  billing.textContent = customer.customerId
+    ? 'ID ' + customer.customerId + ' · Billing ke-' + customer.billingCycle + ' · ' + customer.customerStatus
+    : 'Arsip follow-up pemasangan';
+  card.querySelector('.payment-chip').textContent = customer.paymentStatus || 'Arsip';
+  card.querySelector('.billing-dates').textContent = customer.customerId
+    ? 'Internet berakhir: ' + (customer.internetEnd || '—') + ' · Isolir: ' + (customer.isolationDate || '—') + ' · ' + (customer.isolationDays || '0') + ' hari'
+    : '';
+  card.querySelector('.edit-result').disabled = !actionable(customer);
   card.querySelector('.phone').textContent = customer.phone || 'Nomor belum tersedia';
   const address = card.querySelector('.address');
   address.querySelector('span').textContent = customer.address ?? '';
@@ -265,11 +276,11 @@ function makeCard(customer, phoneCounts) {
   card.querySelector('.area').textContent = customer.area;
   card.querySelector('.duplicate').hidden = (phoneCounts.get(phone) || 0) < 2;
   const chat = card.querySelector('.wa');
-  if (phone) {
-    const message = 'Halo, saya dari Blue Connect Indonesia. Saya ingin menindaklanjuti informasi pemasangan internet Starlite. Apakah Anda bersedia kami hubungi untuk membahas pemasangannya?';
+  if (phone && actionable(customer)) {
+    const message = 'Halo, saya dari Blue Connect Indonesia. Kami ingin menindaklanjuti pembayaran layanan internet untuk ID pelanggan ' + customer.customerId + ', billing ke-' + customer.billingCycle + '. Mohon konfirmasi pembayaran atau rencana kelanjutan layanannya. Terima kasih.';
     chat.href = 'https://wa.me/' + phone + '?text=' + encodeURIComponent(message);
   } else {
-    chat.textContent = 'Nomor perlu diperiksa';
+    chat.textContent = actionable(customer) ? 'Nomor perlu diperiksa' : 'Tindak lanjut ditutup';
     chat.removeAttribute('target');
   }
 
@@ -310,7 +321,7 @@ function makeCard(customer, phoneCounts) {
 
 function countStatuses() {
   const counts = new Map();
-  for (const c of customers) counts.set(c.status, (counts.get(c.status) || 0) + 1);
+  for (const c of currentBilling()) counts.set(c.status, (counts.get(c.status) || 0) + 1);
   return counts;
 }
 
@@ -322,30 +333,30 @@ function render() {
     const phone = normalizePhone(c.phone);
     if (phone) phoneCounts.set(phone, (phoneCounts.get(phone) || 0) + 1);
   }
-  const assigned = customers.filter(c => ownerTab !== 'mine' || Boolean(activeOfficer && c.officer === activeOfficer));
+  const assigned = currentBilling().filter(c => ownerTab !== 'mine' || Boolean(activeOfficer && c.officer === activeOfficer));
   byId('stat-assigned').textContent = assigned.length;
-  byId('stat-followup').textContent = assigned.filter(c => c.status === statuses[0]).length;
-  const visible = customers.filter(c =>
+  byId('stat-followup').textContent = assigned.filter(c => c.paymentStatus !== 'Sudah bayar' && c.status === statuses[0]).length;
+  const visible = customers.filter(c => matchesPayment(c) &&
     (ownerTab !== 'mine' || Boolean(activeOfficer && c.officer === activeOfficer)) && matchesWork(c) && (!selected || c.status === selected) &&
-    [c.name, c.phone, c.address ?? '', c.area, normalizePhone(c.phone)].some(value => value.toLowerCase().includes(query))
+    [c.name, c.phone, c.customerId || '', c.address ?? '', c.area, normalizePhone(c.phone)].some(value => value.toLowerCase().includes(query))
   );
-  byId('address-hint').hidden = !customers.some(c => c.address === undefined);
+  byId('address-hint').hidden = true;
   renderSummary(countStatuses());
-  byId('stat-pending').textContent = customers.filter(c => c.status === statuses[0]).length;
-  byId('stat-today').textContent = customers.filter(dueToday).length;
-  byId('stat-installed').textContent = customers.filter(c => c.status === statuses[5]).length;
+  byId('stat-pending').textContent = currentBilling().filter(c => c.paymentStatus !== 'Sudah bayar' && c.status === statuses[0]).length;
+  byId('stat-today').textContent = currentBilling().filter(dueToday).length;
+  byId('stat-installed').textContent = currentBilling().filter(c => c.paymentStatus === 'Sudah bayar').length;
   document.querySelectorAll('[data-work]').forEach(button => button.setAttribute('aria-pressed', button.dataset.work === workTab));
   document.querySelectorAll('[data-owner]').forEach(button => button.setAttribute('aria-pressed', button.dataset.owner === ownerTab));
   const pages = Math.max(1, Math.ceil(visible.length / pageSize));
   page = Math.min(page, pages - 1);
-  byId('count').textContent = visible.length + ' dari ' + customers.length + ' pelanggan';
-  byId('clear-filters').hidden = !selected && !search.value && workTab === 'all' && ownerTab === 'all';
+  byId('count').textContent = visible.length + ' siklus tagihan ditampilkan';
+  byId('clear-filters').hidden = !selected && !search.value && workTab === 'all' && ownerTab === 'all' && byId('payment-filter').value === 'active';
   const list = byId('list');
   list.replaceChildren(...visible.slice(page * pageSize, (page + 1) * pageSize).map(c => makeCard(c, phoneCounts)));
   if (!visible.length) {
     const empty = document.createElement('p');
     empty.className = 'empty';
-    empty.textContent = customers.length ? 'Tidak ada pelanggan yang cocok.' : 'Impor Excel pelanggan untuk mulai follow-up.';
+    empty.textContent = customers.some(customer => customer.customerId) ? 'Tidak ada siklus tagihan yang cocok dengan filter.' : 'Impor Excel penagihan harian melalui Pengaturan untuk mulai. Data pemasangan lama tersedia melalui filter Arsip pemasangan lama.';
     list.append(empty);
   }
   byId('backup').disabled = !customers.length;
@@ -367,6 +378,7 @@ byId('clear-filters').addEventListener('click', () => {
   search.value = '';
   workTab = 'all';
   ownerTab = 'all';
+  byId('payment-filter').value = 'active';
   setStatusFilter('');
   search.focus();
 });
@@ -415,9 +427,14 @@ byId('import').addEventListener('change', async event => {
   event.target.disabled = true;
   try {
     const fromBackup = file.name.toLowerCase().endsWith('.json');
+    if (!fromBackup) {
+      const rows = await readExcel(await file.arrayBuffer());
+      await previewDailyImport(rows, file.name);
+      return;
+    }
     const data = fromBackup
       ? validateBackup(JSON.parse(await file.text()))
-      : {customers: await readExcel(await file.arrayBuffer())};
+      : {customers: []};
     const next = importRows(data.customers, fromBackup);
     const names = collectOfficers([...officers, ...(data.officers ?? [])], [...next, ...data.customers]);
     const active = activeOfficer || (names.includes(data.activeOfficer) ? data.activeOfficer : '');
@@ -454,11 +471,11 @@ function todayKey() {
 }
 function dueToday(customer) {
   return Boolean(customer.reminder && customer.reminder <= todayKey() &&
-    ![statuses[3], statuses[5]].includes(customer.status));
+    actionable(customer));
 }
 function matchesWork(customer) {
   if (workTab === 'today') return dueToday(customer);
-  return workTab !== 'pending' || customer.status === statuses[0];
+  return workTab !== 'pending' || (actionable(customer) && customer.status === statuses[0]);
 }
 function showView(view) {
   for (const name of ['customers', 'summary', 'settings']) {
@@ -479,14 +496,16 @@ document.querySelectorAll('[data-work]').forEach(button => button.addEventListen
 document.querySelectorAll('[data-quick]').forEach(button => button.addEventListener('click', () => {
   showView('customers');
   workTab = button.dataset.quick === 'today' ? 'today' : 'all';
-  setStatusFilter(button.dataset.quick === 'installed' ? statuses[5] : button.dataset.quick === 'pending' ? statuses[0] : '');
+  byId('payment-filter').value = button.dataset.quick === 'installed' ? 'paid' : 'active';
+  setStatusFilter(button.dataset.quick === 'pending' ? statuses[0] : '');
   jumpToCustomers();
 }));
 function openResult(id) {
   const customer = customers.find(c => c.id === id);
-  if (!customer) return;
+  if (!customer || !actionable(customer)) return;
   editingId = id;
-  byId('result-name').textContent = customer.name;
+  byId('result-name').textContent = customer.name + ' · ID ' + customer.customerId + ' · Billing ke-' + customer.billingCycle;
+  byId('result-payment').value = customer.paymentStatus;
   const choices = statuses.map((status, index) => {
     const label = document.createElement('label');
     const radio = document.createElement('input');
@@ -509,8 +528,9 @@ byId('close-result').addEventListener('click', () => byId('result-dialog').close
 byId('result-form').addEventListener('submit', event => {
   event.preventDefault();
   const customer = customers.find(c => c.id === editingId);
-  if (!customer) return;
+  if (!customer || !actionable(customer)) return;
   const update = {
+    paymentStatus: byId('result-payment').value,
     handlingOfficer: '',
     handlingUntil: '',
     status: byId('result-form').elements['result-status'].value,
@@ -519,7 +539,7 @@ byId('result-form').addEventListener('submit', event => {
     reminder: byId('result-date').value
   };
   const eventEntry = {id: crypto.randomUUID(), at: new Date().toISOString(),
-    officer: update.officer, status: update.status, note: update.note, reminder: update.reminder};
+    officer: update.officer, status: update.status, note: update.note, reminder: update.reminder, paymentStatus: update.paymentStatus};
   const entries = readHistory(customer);
   update.history = JSON.stringify([...entries, eventEntry]);
   if (updateCustomer(customer, update, 'Hasil follow-up tersimpan.')) {
@@ -541,8 +561,9 @@ function openHistory(id) {
   const customer = customers.find(c => c.id === id);
   if (!customer) return;
   historyId = id;
+  byId('history-new').disabled = !actionable(customer);
   byId('history-name').textContent = customer.name;
-  byId('history-phone').textContent = customer.phone;
+  byId('history-phone').textContent = customer.phone + (customer.customerId ? ' · ID ' + customer.customerId + ' · Billing ke-' + customer.billingCycle + ' · ' + customer.paymentStatus : ' · Arsip pemasangan');
   byId('history-current').textContent = customer.status;
   byId('history-current').dataset.tone = statuses.indexOf(customer.status);
   const entries = readHistory(customer).slice().sort((a,b) => b.at.localeCompare(a.at));
@@ -554,7 +575,7 @@ function openHistory(id) {
     const officer = document.createElement('p');
     officer.textContent = entry.officer || 'Petugas belum dicatat';
     const status = document.createElement('p');
-    status.textContent = entry.status;
+    status.textContent = entry.status + (entry.paymentStatus ? ' · ' + entry.paymentStatus : '');
     status.className = 'status-chip';
     status.dataset.tone = statuses.indexOf(entry.status);
     const note = document.createElement('p');
@@ -593,9 +614,9 @@ byId('stat-followup').parentElement.addEventListener('click', () => {
 
 function renderOfficerSummary() {
   const names = collectOfficers(officers, customers);
-  if (customers.some(customer => !customer.officer)) names.push('');
+  if (currentBilling().some(customer => !customer.officer)) names.push('');
   const cards = names.map(name => {
-    const assigned = customers.filter(customer => (customer.officer || '') === name);
+    const assigned = currentBilling().filter(customer => (customer.officer || '') === name);
     const counts = statuses.map(status => assigned.filter(customer => customer.status === status).length);
     const followedUp = assigned.length - counts[0];
     const percent = assigned.length ? Math.round(followedUp / assigned.length * 100) : 0;
@@ -613,12 +634,12 @@ function renderOfficerSummary() {
     const values = [
       ['Ditugaskan', assigned.length],
       ['Sudah ditindaklanjuti', followedUp],
-      ['Belum dihubungi', counts[0]],
-      ['Belum ada jawaban', counts[1]],
-      ['Bersedia pasang', counts[2]],
+      ['Belum di follow up', counts[0]],
+      ['Tidak ada respon/Jawaban', counts[1]],
+      ['Bersedia lanjut', counts[2]],
       ['Tidak bersedia', counts[3]],
       ['Masih mikir-mikir', counts[4]],
-      ['Sudah dipasang', counts[5]]
+      ['Sudah bayar', assigned.filter(c => c.paymentStatus === 'Sudah bayar').length]
     ];
     for (const [index, [label, value]] of values.entries()) {
       const group = document.createElement('div');
@@ -646,3 +667,79 @@ function renderOfficerSummary() {
   });
   byId('officer-summary').replaceChildren(...cards);
 }
+
+function billingIndex() {
+  if (indexedCustomers !== customers) {
+    latestBillingIndex = Billing.latest(customers);
+    indexedCustomers = customers;
+  }
+  return latestBillingIndex;
+}
+function currentBilling() {
+  return [...billingIndex().values()].filter(Billing.isEligible);
+}
+function actionable(customer) {
+  return Billing.isEligible(customer) && (billingIndex().get(customer.customerId)?.id === customer.id) && customer.paymentStatus !== 'Sudah bayar';
+}
+function matchesPayment(customer) {
+  const scope = byId('payment-filter').value;
+  if (scope === 'legacy') return !customer.customerId;
+  if (scope === 'history') return Boolean(customer.customerId);
+  if (!customer.customerId || !(billingIndex().get(customer.customerId)?.id === customer.id)) return false;
+  if (scope === 'excluded') return customer.customerStatus === 'PERANGKAT SUDAH DIAMBIL';
+  if (!Billing.isEligible(customer)) return false;
+  if (scope === 'paid') return customer.paymentStatus === 'Sudah bayar';
+  if (scope === 'verify') return customer.paymentStatus === 'Menunggu verifikasi';
+  return customer.paymentStatus !== 'Sudah bayar';
+}
+byId('payment-filter').addEventListener('change', () => { page = 0; render(); });
+
+let pendingImport = null;
+async function previewDailyImport(rows, filename) {
+  if (connection.token) {
+    await synchronize();
+    if (syncing || connection.pending.length) throw new Error('Tunggu perubahan lokal selesai tersinkron sebelum impor.');
+  }
+  const snapshot = connection.token ? await syncRequest('/state') : {customers, revision:0};
+  const plan = Billing.importDaily(snapshot.customers, rows, new Date().toISOString());
+  pendingImport = {rows, filename, revision:snapshot.revision, customers:plan.customers};
+  const stats = plan.stats;
+  byId('import-preview-text').textContent = filename + ' · ' + rows.length + ' pelanggan. '
+    + stats.newCycles + ' siklus baru, ' + stats.updated + ' diperbarui, '
+    + stats.paid + ' ditandai sudah bayar, ' + stats.excluded + ' perangkat sudah diambil, '
+    + stats.reopened + ' muncul kembali sebagai belum bayar.';
+  byId('import-complete').checked = false;
+  byId('confirm-import').disabled = true;
+  byId('import-preview').showModal();
+}
+byId('import-complete').addEventListener('change', event => {
+  byId('confirm-import').disabled = !event.target.checked;
+});
+byId('cancel-import').addEventListener('click', () => { pendingImport = null; byId('import-preview').close(); });
+byId('confirm-import').addEventListener('click', async () => {
+  if (!pendingImport || !byId('import-complete').checked) return;
+  const button = byId('confirm-import');
+  button.disabled = true;
+  try {
+    if (connection.token) {
+      if (syncing || connection.pending.length) throw new Error('Data berubah. Tutup preview dan impor ulang setelah sinkronisasi.');
+      const data = await syncRequest('/billing-import', {method:'PATCH',payload:{rows:pendingImport.rows,filename:pendingImport.filename,revision:pendingImport.revision}});
+      applyTeamState(data, connection);
+      revisionSeen = data.revision;
+      showSync('Tersinkron dengan tim');
+    } else if (!persist(pendingImport.customers, 'Impor harian tersimpan di browser.')) return;
+    pendingImport = null;
+    byId('import-preview').close();
+    search.value = '';
+    filter.value = '';
+    workTab = 'all';
+    byId('payment-filter').value = 'active';
+    page = 0;
+    render();
+    showView('customers');
+    notify('Impor harian selesai. Riwayat pada siklus yang sama tetap tersimpan.');
+  } catch (error) {
+    notify(error.message);
+    byId('import-preview-text').textContent += ' Gagal: ' + error.message + ' Tutup dan tinjau ulang impor.';
+  } finally { button.disabled = false; }
+});

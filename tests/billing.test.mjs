@@ -1,0 +1,57 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import '../billing.js';
+const B = globalThis.Billing;
+const row = (id, cycle = '1', customerStatus = 'ISOLIR') => ({
+  customerId:id,billingCycle:cycle,customerStatus,name:'Contoh',phone:'081234567891',
+  area:'Contoh',address:'Jl Contoh',internetStart:'2026-01-01',internetEnd:'2026-02-01',
+  isolationDate:'2026-02-02',isolationDays:'3',billingType:'Reguler'
+});
+const at = '2026-02-03T00:00:00Z';
+test('same cycle preserves work and reimport does not duplicate', () => {
+  const original = B.importDaily([], [row('001')], at).customers;
+  Object.assign(original[0], {status:'Bersedia lanjut',officer:'Siti',note:'Janji bayar',reminder:'2026-02-04',history:'[{"id":"event"}]'});
+  const next = B.importDaily(original, [row('001')], at).customers;
+  assert.equal(next.length,1);
+  for (const field of ['status','officer','note','reminder','history']) assert.equal(next[0][field], original[0][field]);
+  assert.equal(next[0].customerId,'001');
+});
+test('new cycle resets work, retains previous record and officer', () => {
+  const original = B.importDaily([], [row('001')], at).customers;
+  Object.assign(original[0],{status:'Masih mikir-mikir',officer:'Siti',note:'Lama'});
+  const next = B.importDaily(original,[row('001','2')],at).customers;
+  assert.equal(next.length,2);
+  assert.equal(next[0].note,'Lama');
+  assert.equal(next[1].status,'Belum di follow up');
+  assert.equal(next[1].note,'');
+  assert.equal(next[1].officer,'Siti');
+});
+test('absence means paid, device collected takes precedence, reappearance reopens', () => {
+  const original = B.importDaily([], [row('001'),row('002'),row('003')],at).customers;
+  const next = B.importDaily(original,[row('002','1','PERANGKAT SUDAH DIAMBIL'),row('003')],at);
+  assert.equal(next.stats.paid,1);
+  assert.equal(next.customers[0].paymentStatus,'Sudah bayar');
+  assert.equal(next.customers[1].paymentStatus,'Belum bayar');
+  assert.equal(B.isEligible(next.customers[1]),false);
+  const reappear = B.importDaily(next.customers,[row('001'),row('003')],at);
+  assert.equal(reappear.stats.reopened,1);
+  assert.equal(reappear.stats.paid,0);
+  assert.equal(reappear.customers[0].paymentStatus,'Belum bayar');
+});
+test('empty, duplicate, incomplete, unknown status and stale cycle are rejected atomically', () => {
+  assert.throws(()=>B.importDaily([],[],at));
+  assert.throws(()=>B.importDaily([],[row('001'),row('001')],at));
+  assert.throws(()=>B.importDaily([],[{...row('001'),customerId:''}],at));
+  assert.throws(()=>B.importDaily([],[row('001','1','UNKNOWN')],at));
+  const current=B.importDaily([],[row('001','2')],at).customers;
+  assert.throws(()=>B.importDaily(current,[row('001','1')],at));
+  assert.equal(current[0].billingCycle,'2');
+});
+test('verification and legacy records survive daily import', () => {
+  const legacy={id:'legacy',name:'Lama',status:'Sudah dipasang Starlite'};
+  const current=B.importDaily([legacy],[row('001')],at).customers;
+  current[1].paymentStatus='Menunggu verifikasi';
+  const next=B.importDaily(current,[row('001')],at).customers;
+  assert.equal(next[0],legacy);
+  assert.equal(next[1].paymentStatus,'Menunggu verifikasi');
+});

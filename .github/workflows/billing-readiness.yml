@@ -1,0 +1,26 @@
+name: Billing backend readiness
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions: {}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check billing endpoint and protected data
+        shell: bash
+        run: |
+          set -euo pipefail
+          base='https://hkcripmvqnkxuzyimvvh.supabase.co/functions/v1/followup-sync'
+          result=$(mktemp)
+          health=$(curl -sS --max-time 15 -o "$result" -w '%{http_code}' "$base/health")
+          test "$health" = 200
+          jq -e '.ok == true' "$result"
+          billing=$(curl -sS --max-time 15 -o "$result" -w '%{http_code}' -X PATCH -H 'Content-Type: application/json' --data '{}' "$base/billing-import")
+          if test "$billing" != 401; then
+            echo "::error::Billing import endpoint HTTP $billing, expected 401 without credentials"
+            exit 1
+          fi
+          jq -e '.error == "Akses perangkat tidak berlaku."' "$result"

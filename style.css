@@ -416,3 +416,11 @@ main.wrap { padding-top:22px; }
 .officer-report dl progress::-webkit-progress-value { background:var(--tone); }
 .officer-report dl progress::-moz-progress-bar { background:var(--tone); }
 .officer-report .assigned-total { padding:9px 12px; border-radius:8px; background:#edf3ff; margin-bottom:2px; }
+.billing-info,.billing-dates { font-size:.8rem; color:#53617b; overflow-wrap:anywhere; }
+.payment-chip { font-size:.875rem; font-weight:650; color:#154fa8; }
+#import-preview > p { margin-block:14px; }
+.complete-import { display:flex; gap:10px; align-items:flex-start; margin-bottom:18px; font-size:1rem; }
+.complete-import input { width:20px; min-width:20px; min-height:20px; margin-top:3px; }
+.customer-filter-panel .filter-panel-controls { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.customer-filter-panel .schedule-filter { grid-column:1/-1; }
+@media(max-width:680px) { .customer-filter-panel .filter-panel-controls { grid-template-columns:1fr; } }
