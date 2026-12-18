@@ -13,13 +13,13 @@
 <link rel="icon" type="image/svg+xml" href="assets/bci-logo.svg">
 <link rel="apple-touch-icon" href="assets/bci-icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="style.css?v=21">
+<link rel="stylesheet" href="style.css?v=22">
 <script defer src="exceljs.min.js"></script>
 <script defer src="billing.js?v=4"></script>
 <script defer src="activity.js?v=1"></script>
 <script defer src="sync-config.js?v=1"></script>
 <script defer src="sync.js?v=10"></script>
-<script defer src="app.js?v=25"></script>
+<script defer src="app.js?v=26"></script>
 </head>
 <body>
 <main class="wrap">
@@ -118,6 +118,7 @@
 <template id="card"><article class="card fresh-card">
 <p class="billing-info"></p><h3><button class="customer-name" type="button"></button></h3>
 <div class="customer-status-row"><span>Status pelanggan</span><span class="customer-status-badge"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 10 19H2Z"/><path d="M12 8v6M12 17v1"/></svg><strong></strong></span></div>
+<div class="overdue-info" hidden title="Lama Isolir (hari) pada impor Excel terakhir"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span></span></div>
 <p class="handling" hidden></p>
 <div class="followup-facts"><div><span>Pembayaran</span><p class="payment-chip"></p></div><div><span>Hasil follow-up</span><p class="status-chip"></p></div></div>
 <p class="closed-message" hidden></p><p class="phone" hidden></p>

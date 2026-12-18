@@ -282,6 +282,13 @@ function makeCard(customer, phoneCounts) {
   card.querySelector('.customer-status-badge strong').textContent = displayStatus.label;
   card.querySelector('.customer-status-badge svg').innerHTML = customerIcons[displayStatus.tone];
   const closed = !actionable(customer);
+  const overdue = card.querySelector('.overdue-info');
+  overdue.hidden = closed;
+  const sourceDays = String(customer.isolationDays ?? '').trim();
+  const days = /^\d+$/.test(sourceDays) ? Number(sourceDays) : NaN;
+  overdue.querySelector('span').textContent = Number.isSafeInteger(days)
+    ? 'Belum bayar ' + days.toLocaleString('id-ID') + ' hari'
+    : 'Lama tunggakan belum tersedia';
   card.classList.toggle('closed-card', closed);
   card.querySelector('.followup-facts').hidden = closed;
   card.querySelector('.card-buttons').hidden = closed;

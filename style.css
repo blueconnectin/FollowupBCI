@@ -696,3 +696,6 @@ dialog[open]::backdrop { opacity:1; }
 .fresh-card .card-buttons .whatsapp-icon {width:20px;height:20px;flex-basis:20px;fill:currentColor;stroke:none;}
 .fresh-card .card-buttons .edit-result {background:#2463eb;border-color:#2463eb;color:#fff;}
 .fresh-card .card-buttons .edit-result:hover {background:#1d4ed8;border-color:#1d4ed8;color:#fff;}
+
+.fresh-card .overdue-info {display:flex;align-items:center;gap:7px;padding:9px 11px;border-radius:10px;background:#fff7e9;color:#985000;font-size:.8rem;font-weight:600;line-height:1.4;}
+.fresh-card .overdue-info .ui-icon {width:17px;height:17px;flex-basis:17px;}
