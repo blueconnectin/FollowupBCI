@@ -1,9 +1,10 @@
+import '../_shared/billing.js';
 const origin = 'https://blueconnectin.github.io';
 const limits = {id: 2048, name: 240, phone: 120, area: 600, address: 1600, note: 2000,
-  reminder: 10, updated: 40, officer: 80, status: 100, history: 180000, handlingOfficer: 80, handlingUntil: 40};
+  reminder: 10, updated: 40, officer: 80, status: 100, history: 180000, handlingOfficer: 80, handlingUntil: 40, customerId: 1600, billingCycle: 8, customerStatus: 80, paymentStatus: 40, closeReason: 1600, lastSeen: 40, paidAt: 40, internetStart: 40, internetEnd: 40, isolationDate: 40, isolationDays: 40, billingType: 80};
 const statuses = new Set([
   'Belum di-follow up', 'Sudah dihubungi, belum ada jawaban', 'Bersedia pasang',
-  'Tidak bersedia', 'Masih mikir-mikir', 'Sudah dipasang Starlite'
+  'Tidak bersedia', 'Masih mikir-mikir', 'Sudah dipasang Starlite', ...globalThis.Billing.statuses
 ]);
 
 function respond(data, status = 200) {
@@ -141,25 +142,42 @@ function mergeState(current, changes, officers) {
       !statuses.has(record.status) ||
       (record.updated && !Number.isFinite(Date.parse(record.updated))) ||
       (record.reminder && !/^\d{4}-\d{2}-\d{2}$/.test(record.reminder))) throw new Error('invalid');
+    if (record.customerId && (!/^\d+$/.test(record.billingCycle) ||
+        !['ISOLIR','PERANGKAT SIAP DIAMBIL','PERANGKAT SUDAH DIAMBIL'].includes(record.customerStatus) ||
+        !globalThis.Billing.payments.includes(record.paymentStatus))) throw new Error('invalid');
     records.set(record.id, record);
   }
   return {customers:[...records.values()], officers:[...new Set([...current.officers, ...officers])]};
 }
 
-async function teamState(request, query) {
+async function teamState(request, query, dailyImport = false) {
   const [row] = await query('followup_state', {id:'eq.1',select:'revision,data'});
   const current = row?.data ?? {customers:[], officers:[]};
   if (request.method === 'GET') return respond({revision:row?.revision ?? 0, ...current});
   if (request.method !== 'PATCH') return respond({error:'Metode tidak tersedia.'}, 405);
 
-  const {revision, changes, officers} = await body(request, 1350000);
-  if (!Number.isSafeInteger(revision) || revision < 0 || !Array.isArray(changes) || changes.length > 5000 ||
+  const payload = await body(request, 8000000);
+  const {revision} = payload;
+  let {changes, officers} = payload;
+  let importStats;
+  if (dailyImport) {
+    if (!Number.isSafeInteger(revision) || revision !== (row?.revision ?? 0)) return respond({error:'Data tim berubah. Tinjau ulang preview impor.'}, 409);
+    try {
+      const result = globalThis.Billing.importDaily(current.customers, payload.rows, new Date().toISOString());
+      changes = result.customers;
+      officers = [];
+      importStats = result.stats;
+    } catch (error) { return respond({error:error.message},400); }
+  }
+  if (!Number.isSafeInteger(revision) || revision < 0 || !Array.isArray(changes) || changes.length > 15000 ||
     !Array.isArray(officers) || officers.length > 500 || officers.some(name => typeof name !== 'string' || !name || name.length > 80)) {
     return respond({error:'Perubahan tidak valid.'}, 400);
   }
   if ((row?.revision ?? 0) !== revision) return respond({error:'Data tim sudah berubah.'}, 409);
   const merged = mergeState(current, changes, officers);
-  if (new TextEncoder().encode(JSON.stringify(merged)).length > 1350000) return respond({error:'Ukuran data tim melebihi kapasitas.'}, 413);
+  if (dailyImport) merged.lastImport = {at:new Date().toISOString(), filename:String(payload.filename || '').slice(0,240), ...importStats};
+  else if (current.lastImport) merged.lastImport = current.lastImport;
+  if (new TextEncoder().encode(JSON.stringify(merged)).length > 8000000) return respond({error:'Ukuran data tim melebihi kapasitas.'}, 413);
   const next = row
     ? await query('followup_state', {id:'eq.1', revision:'eq.' + revision, select:'revision'}, 'PATCH', {revision:revision + 1, data:merged})
     : await query('followup_state', {select:'revision'}, 'POST', {id:1, revision:1, data:merged});
@@ -183,11 +201,11 @@ export async function handle(request, projectUrl, serviceKey, adminKey) {
       if (!await isAdmin(key, adminKey)) return respond({error:'Kunci pengelola tidak valid.'}, 401);
       return await devices(request, query, path);
     }
-    if (path !== '/state') return respond({error:'Rute tidak tersedia.'}, 404);
+    if (path !== '/state' && path !== '/billing-import') return respond({error:'Rute tidak tersedia.'}, 404);
     if (!/^[a-f0-9]{64}$/.test(key)) return respond({error:'Akses perangkat tidak berlaku.'}, 401);
     const rows = await query('followup_devices', {token_hash:'eq.' + await digest(key),select:'id',limit:'1'});
     if (!rows.length) return respond({error:'Akses perangkat tidak berlaku.'}, 401);
-    return await teamState(request, query);
+    return await teamState(request, query, path === '/billing-import');
   } catch (error) {
     return failure(error);
   }
