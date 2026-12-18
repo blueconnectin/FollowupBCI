@@ -304,7 +304,13 @@ function makeCard(customer, phoneCounts) {
   card.querySelector('.duplicate').hidden = (phoneCounts.get(phone) || 0) < 2;
   const chat = card.querySelector('.wa');
   if (phone && actionable(customer)) {
-    const message = 'Halo, saya dari Blue Connect Indonesia. Kami ingin menindaklanjuti pembayaran layanan internet untuk ID pelanggan ' + customer.customerId + ', billing ke-' + customer.billingCycle + '. Mohon konfirmasi pembayaran atau rencana kelanjutan layanannya. Terima kasih.';
+    const message = [
+      'Halo Bapak/Ibu ' + name + ',',
+      'Kami dari Customer Service PT Blue Connect Indonesia (Mitra Starlite Ciamis).',
+      'Kami ingin menindaklanjuti pembayaran layanan internet Bapak/Ibu dengan ID pelanggan ' + customer.customerId + '.',
+      'Apabila sudah melakukan pembayaran, mohon kirimkan bukti pembayaran agar dapat kami bantu verifikasi. Jika belum, silakan informasikan rencana pembayaran atau kendala yang dialami agar dapat kami bantu.',
+      'Terima kasih.'
+    ].join('\n\n');
     chat.href = 'https://wa.me/' + phone + '?text=' + encodeURIComponent(message);
   } else {
     chat.querySelector('span').textContent = actionable(customer) ? 'Nomor perlu diperiksa' : 'Tindak lanjut ditutup';
