@@ -5,8 +5,15 @@
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Pantau pembayaran dan tindak lanjut pelanggan Blue Connect Indonesia.">
-<title>Follow-up Pembayaran</title>
-<link rel="stylesheet" href="style.css?v=19">
+<title>BCI · Follow-up Pembayaran</title>
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="BCI Follow-up">
+<link rel="icon" type="image/svg+xml" href="assets/bci-logo.svg">
+<link rel="apple-touch-icon" href="assets/bci-icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="style.css?v=20">
 <script defer src="exceljs.min.js"></script>
 <script defer src="billing.js?v=4"></script>
 <script defer src="activity.js?v=1"></script>
@@ -16,10 +23,11 @@
 </head>
 <body>
 <main class="wrap">
-<section class="dashboard-head"><div class="dashboard-title"><div><h1>Blue Connect Indonesia</h1><p class="company-name">Follow-up Pembayaran</p></div><span id="sync-brief" role="status"></span></div>
-<label>Petugas aktif<select id="active-officer" aria-describedby="officer-help"></select></label>
+<header class="dashboard-head">
+<div class="app-topbar"><div class="app-identity"><img class="app-logo" src="assets/bci-logo.svg" width="46" height="46" alt="Logo BCI"><div class="app-heading"><h1>Blue Connect</h1><p class="company-name">Follow-up Pembayaran</p></div></div><span id="sync-brief" role="status" aria-live="polite"></span></div>
+<div class="officer-bar"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/></svg><label for="active-officer">Petugas aktif</label><select id="active-officer" aria-describedby="officer-help"></select></div>
 <span id="officer-help" class="visually-hidden">Dicatat untuk pelanggan yang belum mempunyai petugas.</span>
-</section>
+</header>
 <p id="notice" role="status" hidden></p>
 <section id="summary-view" hidden>
 <div class="period-control"><span>Periode aktivitas</span><div role="group" aria-label="Periode aktivitas"><button data-period="day">Hari ini</button><button data-period="week">7 hari</button><button data-period="month">Bulan ini</button></div></div>

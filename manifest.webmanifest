@@ -1,0 +1,26 @@
+{
+  "id": "./",
+  "name": "Blue Connect Indonesia · Follow-up Pembayaran",
+  "short_name": "BCI Follow-up",
+  "lang": "id",
+  "description": "Pantau tindak lanjut dan pembayaran pelanggan Blue Connect Indonesia.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "icons": [
+    {
+      "src": "assets/bci-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/bci-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

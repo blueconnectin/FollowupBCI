@@ -657,3 +657,37 @@ dialog[open]::backdrop { opacity:1; }
  .payment-metric strong {grid-column:2;grid-row:1/3;font-size:1.65rem;}
  .payment-metric small {grid-column:1;}
 }
+
+/* Application header. */
+.dashboard-head {max-width:none;padding:0;margin:0 0 22px;border:1px solid #e3eaf5;border-radius:20px;background:#fff;box-shadow:0 4px 16px #17346108;overflow:hidden;}
+.app-topbar {display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px 20px;}
+.app-identity {display:flex;align-items:center;gap:12px;min-width:0;}
+.app-logo {display:block;width:46px;height:46px;flex-shrink:0;border-radius:12px;box-shadow:0 3px 9px #1754d926;}
+.app-heading {min-width:0;}
+.app-heading h1 {font-size:1.3rem;line-height:1.2;letter-spacing:-.035em;margin:0;color:#14264b;}
+.app-heading .company-name {font-size:.8rem;line-height:1.4;color:#65738e;margin-top:4px;}
+.dashboard-head #sync-brief {display:inline-flex;align-items:center;justify-content:center;min-height:28px;margin:0;padding:5px 9px;border-radius:20px;background:#f0f5fc;color:#425979;font-size:.75rem;font-weight:600;white-space:nowrap;}
+.dashboard-head #sync-brief:empty {display:none;}
+.officer-bar {display:flex;align-items:center;gap:10px;padding:12px 20px;border-top:1px solid #eaf0f8;background:#f8faff;}
+.officer-bar > .ui-icon {color:#5272ac;}
+.officer-bar > label {color:#52627d;font-size:.8rem;font-weight:600;white-space:nowrap;}
+.officer-bar > select {width:auto;flex:1;min-width:0;max-width:380px;min-height:40px;margin:0 0 0 auto;padding:8px 34px 8px 12px;font-size:.875rem;background-color:#fff;border:1px solid #dce5f3;border-radius:10px;}
+.dashboard-head.settings-header {padding:0;margin-bottom:22px;border:1px solid #e3eaf5;}
+.settings-header .officer-bar {display:none;}
+@media(max-width:680px) {
+ main.wrap {padding-top:12px;}
+ .dashboard-head {border-radius:16px;margin-bottom:16px;}
+ .app-topbar {padding:16px 14px;gap:8px;}
+ .app-identity {gap:10px;}
+ .app-logo {width:42px;height:42px;border-radius:11px;}
+ .app-heading h1 {font-size:1.1rem;}
+ .app-heading .company-name {font-size:.7rem;}
+ .dashboard-head #sync-brief {font-size:.65rem;padding:5px 7px;}
+ .officer-bar {padding:10px 14px;gap:8px;flex-wrap:wrap;}
+ .officer-bar > select {flex-basis:100%;max-width:none;margin:0;}
+ .officer-bar > label {font-size:.75rem;}
+}
+@media(display-mode:standalone) {
+ main.wrap {padding-top:max(12px,env(safe-area-inset-top));}
+ .bottom-nav {padding-bottom:max(8px,env(safe-area-inset-bottom));}
+}
