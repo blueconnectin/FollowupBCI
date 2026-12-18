@@ -55,3 +55,27 @@ test('verification and legacy records survive daily import', () => {
   assert.equal(next[0],legacy);
   assert.equal(next[1].paymentStatus,'Menunggu verifikasi');
 });
+test('FASUM is excluded regardless of case, preserves history, and absence never marks it paid', () => {
+  for (const billingType of ['Fasum','FASUM',' fasum ']) {
+    const result = B.importDaily([], [{...row('001'),billingType},row('002')],at);
+    const fasum = result.customers[0];
+    assert.equal(B.isEligible(fasum),false);
+    assert.equal(result.stats.fasum,1);
+    assert.match(fasum.closeReason,/FASUM/);
+    Object.assign(fasum,{note:'Catatan lama',history:'[{"id":"old"}]'});
+    const missing = B.importDaily(result.customers,[row('002')],at);
+    assert.equal(missing.stats.paid,0);
+    assert.equal(missing.customers[0].paymentStatus,'Belum bayar');
+    assert.equal(missing.customers[0].note,'Catatan lama');
+    assert.equal(missing.customers[0].history,'[{"id":"old"}]');
+  }
+});
+test('regular customer changed to FASUM exits collection without losing previous follow-up', () => {
+  const current=B.importDaily([],[row('001')],at).customers;
+  Object.assign(current[0],{status:'Bersedia lanjut',note:'Lama',paymentStatus:'Menunggu verifikasi'});
+  const next=B.importDaily(current,[{...row('001'),billingType:'Fasum'}],at);
+  assert.equal(B.isEligible(next.customers[0]),false);
+  assert.equal(next.customers[0].status,'Bersedia lanjut');
+  assert.equal(next.customers[0].note,'Lama');
+  assert.equal(next.stats.paid,0);
+});

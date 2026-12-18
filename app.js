@@ -264,7 +264,7 @@ function makeCard(customer, phoneCounts) {
   billing.textContent = customer.customerId
     ? 'ID ' + customer.customerId + ' · Billing ke-' + customer.billingCycle + ' · ' + customer.customerStatus
     : 'Arsip follow-up pemasangan';
-  card.querySelector('.payment-chip').textContent = customer.paymentStatus || 'Arsip';
+  card.querySelector('.payment-chip').textContent = Billing.isFasum(customer) ? 'FASUM · Tidak ditagih' : customer.paymentStatus || 'Arsip';
   card.querySelector('.billing-dates').textContent = customer.customerId
     ? 'Internet berakhir: ' + (customer.internetEnd || '—') + ' · Isolir: ' + (customer.isolationDate || '—') + ' · ' + (customer.isolationDays || '0') + ' hari'
     : '';
@@ -686,6 +686,7 @@ function matchesPayment(customer) {
   if (scope === 'legacy') return !customer.customerId;
   if (scope === 'history') return Boolean(customer.customerId);
   if (!customer.customerId || !(billingIndex().get(customer.customerId)?.id === customer.id)) return false;
+  if (scope === 'fasum') return Billing.isFasum(customer);
   if (scope === 'excluded') return customer.customerStatus === 'PERANGKAT SUDAH DIAMBIL';
   if (!Billing.isEligible(customer)) return false;
   if (scope === 'paid') return customer.paymentStatus === 'Sudah bayar';
@@ -707,6 +708,7 @@ async function previewDailyImport(rows, filename) {
   byId('import-preview-text').textContent = filename + ' · ' + rows.length + ' pelanggan. '
     + stats.newCycles + ' siklus baru, ' + stats.updated + ' diperbarui, '
     + stats.paid + ' ditandai sudah bayar, ' + stats.excluded + ' perangkat sudah diambil, '
+    + (stats.fasum || 0) + ' FASUM tidak ditagih, '
     + stats.reopened + ' muncul kembali sebagai belum bayar.';
   byId('import-complete').checked = false;
   byId('confirm-import').disabled = true;
