@@ -565,3 +565,68 @@ main.wrap { padding-top:22px; }
 
 .period-control button[aria-pressed="false"], .period-control button[aria-pressed="false"]:hover { background:transparent; color:#324c79; }
 .period-control button[aria-pressed="true"], .period-control button[aria-pressed="true"]:hover { background:#0759ef; color:white; }
+
+/* Short interaction transitions keep the working screens responsive. */
+:root { --motion-fast:140ms; --motion-panel:220ms; --motion-ease:cubic-bezier(.2,.75,.25,1); }
+button,.button {
+  transition:transform var(--motion-fast) var(--motion-ease),background-color var(--motion-fast),
+    border-color var(--motion-fast),box-shadow var(--motion-fast),color var(--motion-fast);
+  -webkit-tap-highlight-color:transparent;
+}
+button:active:not(:disabled),.button:active:not([aria-disabled="true"]) { transform:scale(.97); }
+button:disabled { transform:none; }
+input,select,textarea { transition:border-color var(--motion-fast),box-shadow var(--motion-fast); }
+input:focus-visible,select:focus-visible,textarea:focus-visible { border-color:#5481ed; box-shadow:0 0 0 3px #2960e914; }
+@media(hover:hover) and (pointer:fine) {
+  .fresh-card { transition:box-shadow 180ms,border-color 180ms; }
+  .fresh-card:hover { box-shadow:0 7px 20px #213f7710; border-color:#becfe9; }
+}
+#customers-view:not([hidden]),#summary-view:not([hidden]),#settings-view:not([hidden]) {
+  animation:view-arrive 240ms var(--motion-ease) both;
+}
+@keyframes view-arrive {
+  from { opacity:0; transform:translateY(6px); }
+  to { opacity:1; transform:translateY(0); }
+}
+dialog {
+  opacity:0;
+  transform:translateY(16px) scale(.99);
+  transition:opacity var(--motion-panel) var(--motion-ease),transform var(--motion-panel) var(--motion-ease),
+    display var(--motion-panel) allow-discrete,overlay var(--motion-panel) allow-discrete;
+}
+dialog[open] { opacity:1; transform:translateY(0) scale(1); }
+dialog::backdrop {
+  opacity:0;
+  transition:opacity var(--motion-panel) var(--motion-ease),display var(--motion-panel) allow-discrete,
+    overlay var(--motion-panel) allow-discrete;
+}
+dialog[open]::backdrop { opacity:1; }
+@starting-style {
+  dialog[open] { opacity:0; transform:translateY(16px) scale(.99); }
+  dialog[open]::backdrop { opacity:0; }
+}
+#notice {
+  opacity:0;
+  transform:translateY(7px);
+  transition:opacity 180ms,transform 180ms,display 180ms allow-discrete;
+}
+#notice:not([hidden]) { opacity:1; transform:translateY(0); }
+@starting-style { #notice:not([hidden]) { opacity:0; transform:translateY(7px); } }
+.bottom-nav button::after {
+  content:""; position:absolute; height:3px; background:#0755ee; bottom:-5px; left:32%; right:32%; border-radius:5px;
+  transform:scaleX(0); opacity:0; transition:transform 180ms var(--motion-ease),opacity 180ms;
+}
+.bottom-nav button[aria-current="page"]::after { transform:scaleX(1); opacity:1; }
+.bottom-nav button .ui-icon { transition:transform 180ms var(--motion-ease); }
+.bottom-nav button[aria-current="page"] .ui-icon { transform:translateY(-2px); }
+.race-fill { transition:width 350ms var(--motion-ease); }
+@media(max-width:680px) {
+  dialog { transform:translateY(24px); }
+  dialog[open] { transform:translateY(0); }
+  @starting-style { dialog[open] { transform:translateY(24px); } }
+}
+@media(prefers-reduced-motion:reduce) {
+  *,*::before,*::after { animation:none!important; transition:none!important; scroll-behavior:auto!important; }
+  button:active:not(:disabled),.button:active:not([aria-disabled="true"]) { transform:none; }
+  .bottom-nav button[aria-current="page"] .ui-icon { transform:none; }
+}
