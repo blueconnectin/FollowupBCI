@@ -6,13 +6,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Pantau pembayaran dan tindak lanjut pelanggan Blue Connect Indonesia.">
 <title>Follow-up Pembayaran</title>
-<link rel="stylesheet" href="style.css?v=18">
+<link rel="stylesheet" href="style.css?v=19">
 <script defer src="exceljs.min.js"></script>
 <script defer src="billing.js?v=4"></script>
 <script defer src="activity.js?v=1"></script>
 <script defer src="sync-config.js?v=1"></script>
 <script defer src="sync.js?v=10"></script>
-<script defer src="app.js?v=24"></script>
+<script defer src="app.js?v=25"></script>
 </head>
 <body>
 <main class="wrap">
@@ -25,11 +25,14 @@
 <div class="period-control"><span>Periode aktivitas</span><div role="group" aria-label="Periode aktivitas"><button data-period="day">Hari ini</button><button data-period="week">7 hari</button><button data-period="month">Bulan ini</button></div></div>
 <div class="team-metrics"><div><span>Sudah di-follow up</span><strong id="activity-total">0</strong></div><button data-work-stat="pending"><span>Perlu dihubungi</span><strong id="stat-followup">0</strong></button></div>
 <section class="race-panel"><h2>Peringkat petugas</h2><div id="race-list"></div><button id="open-officer-summary" class="text-action">Lihat detail per petugas <span aria-hidden="true">›</span></button></section>
-<section class="outcome-panel"><h2>Hasil follow-up</h2><p class="snapshot-caption">Status siklus terbaru · seluruh periode</p><div id="summary" class="summary"></div></section>
-<details class="summary-more"><summary>Ringkasan pembayaran dan jadwal</summary>
-<div class="assignment-stats"><div>Ditugaskan<strong id="stat-assigned">0</strong></div></div>
-<div class="quick-stats"><button data-quick="pending">Belum dihubungi<strong id="stat-pending">0</strong></button><button data-quick="today">Hari ini<strong id="stat-today">0</strong></button><button data-quick="installed">Sudah bayar<strong id="stat-installed">0</strong></button></div>
-<div class="progress-panel"><div class="progress-head"><label for="progress">Progres follow-up</label><strong id="progress-percent">0%</strong></div><progress id="progress" value="0" max="100"></progress><p id="progress-detail"></p></div></details>
+<section class="outcome-panel"><h2>Hasil follow-up</h2><p class="snapshot-caption">Status siklus terbaru · seluruh periode</p><div id="summary" class="summary"></div>
+<div class="progress-panel"><div class="progress-head"><label for="progress">Progres follow-up</label><strong id="progress-percent">0%</strong></div><progress id="progress" value="0" max="100"></progress><p id="progress-detail"></p></div></section>
+<section class="payment-panel" aria-labelledby="payment-summary-title"><h2 id="payment-summary-title">Ringkasan pembayaran</h2><p class="snapshot-caption">Siklus terbaru · seluruh petugas</p>
+<div class="payment-summary">
+<button class="payment-metric" data-payment-summary="unpaid" type="button"><span>Belum bayar</span><strong id="payment-unpaid">0</strong><small id="payment-unpaid-share">0% dari total</small></button>
+<button class="payment-metric" data-payment-summary="verify" type="button"><span>Menunggu verifikasi</span><strong id="payment-verify">0</strong><small id="payment-verify-share">0% dari total</small></button>
+<button class="payment-metric" data-payment-summary="paid" type="button"><span>Aktif kembali</span><strong id="payment-paid">0</strong><small id="payment-paid-share">0% dari total</small></button>
+</div></section>
 </section>
 <section id="settings-view" hidden aria-labelledby="settings-title">
 <div class="settings-heading"><h2 id="settings-title">Pengaturan</h2><p>Kelola koneksi tim, data pelanggan, dan petugas.</p></div>
@@ -85,7 +88,7 @@
 <dialog id="officer-report-dialog" aria-labelledby="officer-summary-title"><div class="sheet-head"><h2 id="officer-summary-title">Ringkasan per petugas</h2><button id="close-officer-summary" type="button" aria-label="Tutup ringkasan petugas">×</button></div><p class="report-help">Status siklus terbaru berdasarkan petugas yang ditugaskan.</p><div id="officer-summary"></div></dialog>
 <div hidden><details class="customer-filter-panel"><summary class="compact-filter-toggle">Filter status dan jadwal</summary>
 <div class="filter-panel-head"><h3>Filter pelanggan</h3><button id="clear-filters" type="button" hidden>Reset filter</button></div>
-<div class="filter-panel-controls"><label>Pembayaran / arsip<select id="payment-filter"><option value="active">Belum bayar &amp; menunggu verifikasi</option><option value="current">Semua pembayaran — siklus terbaru</option><option value="paid">Sudah bayar</option><option value="verify">Menunggu verifikasi</option><option value="fasum">FASUM — tidak ditagih</option><option value="excluded">Perangkat sudah diambil</option><option value="history">Semua siklus penagihan</option><option value="legacy">Arsip pemasangan lama</option></select></label><label>Status follow-up<select id="filter"></select></label>
+<div class="filter-panel-controls"><label>Pembayaran / arsip<select id="payment-filter"><option value="active">Belum bayar &amp; menunggu verifikasi</option><option value="current">Semua pembayaran — siklus terbaru</option><option value="unpaid">Belum bayar</option><option value="paid">Sudah bayar</option><option value="verify">Menunggu verifikasi</option><option value="fasum">FASUM — tidak ditagih</option><option value="excluded">Perangkat sudah diambil</option><option value="history">Semua siklus penagihan</option><option value="legacy">Arsip pemasangan lama</option></select></label><label>Status follow-up<select id="filter"></select></label>
 <div class="schedule-filter"><span>Jadwal tindak lanjut</span><div class="work-tabs" role="group" aria-label="Daftar tindak lanjut"><button data-work="all">Semua</button><button data-work="pending">Perlu dihubungi</button><button data-work="today">Hari ini &amp; terlewat</button></div></div></div>
 </details></div>
 <dialog id="customer-detail" aria-labelledby="detail-title">

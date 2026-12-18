@@ -368,7 +368,6 @@ function render() {
     if (phone) phoneCounts.set(phone, (phoneCounts.get(phone) || 0) + 1);
   }
   const assigned = currentBilling();
-  byId('stat-assigned').textContent = assigned.length;
   byId('stat-followup').textContent = assigned.filter(c => c.paymentStatus !== 'Sudah bayar' && c.status === statuses[0]).length;
   const visible = customers.filter(c => matchesPayment(c) && matchesExtraFilters(c) &&
     (ownerTab !== 'mine' || Boolean(activeOfficer && c.officer === activeOfficer)) && matchesWork(c) && (!selected || c.status === selected) &&
@@ -377,9 +376,11 @@ function render() {
   renderFilterIndicator();
   byId('address-hint').hidden = true;
   renderSummary(countStatuses());
-  byId('stat-pending').textContent = currentBilling().filter(c => c.paymentStatus !== 'Sudah bayar' && c.status === statuses[0]).length;
-  byId('stat-today').textContent = currentBilling().filter(dueToday).length;
-  byId('stat-installed').textContent = currentBilling().filter(c => c.paymentStatus === 'Sudah bayar').length;
+  for (const [key, status] of [['unpaid','Belum bayar'],['verify','Menunggu verifikasi'],['paid','Sudah bayar']]) {
+    const count = assigned.filter(customer => customer.paymentStatus === status).length;
+    byId('payment-' + key).textContent = count;
+    byId('payment-' + key + '-share').textContent = (assigned.length ? Math.round(count / assigned.length * 100) : 0) + '% dari total';
+  }
   document.querySelectorAll('[data-work]').forEach(button => button.setAttribute('aria-pressed', button.dataset.work === workTab));
   document.querySelectorAll('[data-owner]').forEach(button => button.setAttribute('aria-pressed', button.dataset.owner === ownerTab));
   const pages = Math.max(1, Math.ceil(visible.length / pageSize));
@@ -532,15 +533,15 @@ document.querySelectorAll('[data-work]').forEach(button => button.addEventListen
   page = 0;
   render();
 }));
-document.querySelectorAll('[data-quick]').forEach(button => button.addEventListener('click', () => {
+document.querySelectorAll('[data-payment-summary]').forEach(button => button.addEventListener('click', () => {
   search.value = '';
   customerStatusFilter = '';
   officerFilter = '';
   ownerTab = 'all';
   showView('customers');
-  workTab = button.dataset.quick === 'today' ? 'due' : 'all';
-  byId('payment-filter').value = button.dataset.quick === 'installed' ? 'paid' : 'active';
-  setStatusFilter(button.dataset.quick === 'pending' ? statuses[0] : '');
+  workTab = 'all';
+  byId('payment-filter').value = button.dataset.paymentSummary;
+  setStatusFilter('');
   jumpToCustomers();
 }));
 function openResult(id) {
@@ -744,6 +745,7 @@ function matchesPayment(customer) {
   if (scope === 'excluded') return customer.customerStatus === 'PERANGKAT SUDAH DIAMBIL';
   if (!Billing.isEligible(customer)) return false;
   if (scope === 'current') return true;
+  if (scope === 'unpaid') return customer.paymentStatus === 'Belum bayar';
   if (scope === 'paid') return customer.paymentStatus === 'Sudah bayar';
   if (scope === 'verify') return customer.paymentStatus === 'Menunggu verifikasi';
   return customer.paymentStatus !== 'Sudah bayar';
