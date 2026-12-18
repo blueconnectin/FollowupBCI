@@ -691,3 +691,8 @@ dialog[open]::backdrop { opacity:1; }
  main.wrap {padding-top:max(12px,env(safe-area-inset-top));}
  .bottom-nav {padding-bottom:max(8px,env(safe-area-inset-bottom));}
 }
+
+/* WhatsApp glyph: Bootstrap Icons (MIT), see assets/bootstrap-icons-LICENSE.txt. */
+.fresh-card .card-buttons .whatsapp-icon {width:20px;height:20px;flex-basis:20px;fill:currentColor;stroke:none;}
+.fresh-card .card-buttons .edit-result {background:#2463eb;border-color:#2463eb;color:#fff;}
+.fresh-card .card-buttons .edit-result:hover {background:#1d4ed8;border-color:#1d4ed8;color:#fff;}
