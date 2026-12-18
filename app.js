@@ -526,6 +526,10 @@ document.querySelectorAll('[data-work]').forEach(button => button.addEventListen
   render();
 }));
 document.querySelectorAll('[data-quick]').forEach(button => button.addEventListener('click', () => {
+  search.value = '';
+  customerStatusFilter = '';
+  officerFilter = '';
+  ownerTab = 'all';
   showView('customers');
   workTab = button.dataset.quick === 'today' ? 'due' : 'all';
   byId('payment-filter').value = button.dataset.quick === 'installed' ? 'paid' : 'active';
@@ -640,6 +644,12 @@ document.querySelectorAll('[data-owner]').forEach(button => button.addEventListe
 byId('active-officer').addEventListener('change', () => { page = 0; render(); });
 
 byId('stat-followup').parentElement.addEventListener('click', () => {
+  search.value = '';
+  customerStatusFilter = '';
+  officerFilter = '';
+  ownerTab = 'all';
+  filter.value = '';
+  byId('payment-filter').value = 'active';
   showView('customers');
   workTab = 'pending';
   page = 0;
