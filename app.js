@@ -383,10 +383,11 @@ function render() {
   renderFilterIndicator();
   byId('address-hint').hidden = true;
   renderSummary(countStatuses());
-  for (const [key, status] of [['unpaid','Belum bayar'],['verify','Menunggu verifikasi'],['paid','Sudah bayar']]) {
-    const count = assigned.filter(customer => customer.paymentStatus === status).length;
-    byId('payment-' + key).textContent = count;
-    byId('payment-' + key + '-share').textContent = (assigned.length ? Math.round(count / assigned.length * 100) : 0) + '% dari total';
+  const latestCustomers = [...billingIndex().values()];
+  for (const [key, status] of [['isolir','ISOLIR'],['dismantle','PERANGKAT SIAP DIAMBIL'],['active','AKTIF KEMBALI'],['collected','PERANGKAT SUDAH DIAMBIL'],['fasum','FASUM']]) {
+    const count = latestCustomers.filter(customer => Billing.customerStatus(customer) === status).length;
+    byId('customer-total-' + key).textContent = count;
+    byId('customer-share-' + key).textContent = (latestCustomers.length ? Math.round(count / latestCustomers.length * 100) : 0) + '% dari total';
   }
   document.querySelectorAll('[data-work]').forEach(button => button.setAttribute('aria-pressed', button.dataset.work === workTab));
   document.querySelectorAll('[data-owner]').forEach(button => button.setAttribute('aria-pressed', button.dataset.owner === ownerTab));
@@ -540,14 +541,16 @@ document.querySelectorAll('[data-work]').forEach(button => button.addEventListen
   page = 0;
   render();
 }));
-document.querySelectorAll('[data-payment-summary]').forEach(button => button.addEventListener('click', () => {
+document.querySelectorAll('[data-customer-summary]').forEach(button => button.addEventListener('click', () => {
   search.value = '';
-  customerStatusFilter = '';
+  customerStatusFilter = button.dataset.customerSummary;
   officerFilter = '';
   ownerTab = 'all';
   showView('customers');
   workTab = 'all';
-  byId('payment-filter').value = button.dataset.paymentSummary;
+  byId('payment-filter').value = customerStatusFilter === 'FASUM' ? 'fasum'
+    : customerStatusFilter === 'PERANGKAT SUDAH DIAMBIL' ? 'excluded'
+    : customerStatusFilter === 'AKTIF KEMBALI' ? 'paid' : 'current';
   setStatusFilter('');
   jumpToCustomers();
 }));

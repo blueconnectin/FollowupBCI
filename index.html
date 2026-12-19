@@ -13,13 +13,13 @@
 <link rel="icon" type="image/svg+xml" href="assets/bci-logo.svg">
 <link rel="apple-touch-icon" href="assets/bci-icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="style.css?v=22">
+<link rel="stylesheet" href="style.css?v=23">
 <script defer src="exceljs.min.js"></script>
 <script defer src="billing.js?v=4"></script>
 <script defer src="activity.js?v=1"></script>
 <script defer src="sync-config.js?v=1"></script>
 <script defer src="sync.js?v=10"></script>
-<script defer src="app.js?v=26"></script>
+<script defer src="app.js?v=27"></script>
 </head>
 <body>
 <main class="wrap">
@@ -35,11 +35,13 @@
 <section class="race-panel"><h2>Peringkat petugas</h2><div id="race-list"></div><button id="open-officer-summary" class="text-action">Lihat detail per petugas <span aria-hidden="true">›</span></button></section>
 <section class="outcome-panel"><h2>Hasil follow-up</h2><p class="snapshot-caption">Status siklus terbaru · seluruh periode</p><div id="summary" class="summary"></div>
 <div class="progress-panel"><div class="progress-head"><label for="progress">Progres follow-up</label><strong id="progress-percent">0%</strong></div><progress id="progress" value="0" max="100"></progress><p id="progress-detail"></p></div></section>
-<section class="payment-panel" aria-labelledby="payment-summary-title"><h2 id="payment-summary-title">Ringkasan pembayaran</h2><p class="snapshot-caption">Siklus terbaru · seluruh petugas</p>
-<div class="payment-summary">
-<button class="payment-metric" data-payment-summary="unpaid" type="button"><span>Belum bayar</span><strong id="payment-unpaid">0</strong><small id="payment-unpaid-share">0% dari total</small></button>
-<button class="payment-metric" data-payment-summary="verify" type="button"><span>Menunggu verifikasi</span><strong id="payment-verify">0</strong><small id="payment-verify-share">0% dari total</small></button>
-<button class="payment-metric" data-payment-summary="paid" type="button"><span>Aktif kembali</span><strong id="payment-paid">0</strong><small id="payment-paid-share">0% dari total</small></button>
+<section class="customer-overview" aria-labelledby="customer-overview-title"><h2 id="customer-overview-title">Ringkasan status pelanggan</h2><p class="snapshot-caption">Siklus terbaru · seluruh petugas</p>
+<div class="customer-status-summary">
+<button class="customer-status-metric" data-customer-summary="ISOLIR" data-customer-tone="isolir" type="button"><span>Isolir</span><strong id="customer-total-isolir">0</strong><small id="customer-share-isolir">0% dari total</small></button>
+<button class="customer-status-metric" data-customer-summary="PERANGKAT SIAP DIAMBIL" data-customer-tone="dismantle" type="button"><span>Dismantle</span><strong id="customer-total-dismantle">0</strong><small id="customer-share-dismantle">0% dari total</small></button>
+<button class="customer-status-metric" data-customer-summary="AKTIF KEMBALI" data-customer-tone="active" type="button"><span>Aktif kembali</span><strong id="customer-total-active">0</strong><small id="customer-share-active">0% dari total</small></button>
+<button class="customer-status-metric" data-customer-summary="PERANGKAT SUDAH DIAMBIL" data-customer-tone="collected" type="button"><span>Perangkat sudah diambil</span><strong id="customer-total-collected">0</strong><small id="customer-share-collected">0% dari total</small></button>
+<button class="customer-status-metric" data-customer-summary="FASUM" data-customer-tone="fasum" type="button"><span>Fasum</span><strong id="customer-total-fasum">0</strong><small id="customer-share-fasum">0% dari total</small></button>
 </div></section>
 </section>
 <section id="settings-view" hidden aria-labelledby="settings-title">
