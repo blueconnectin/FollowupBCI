@@ -25,3 +25,19 @@ test('tied scores share a rank and zero scores have no winner',()=>{
  const data=FollowupActivity.activity([row('1',[event('a','Siti',now.toISOString())]),row('2',[event('b','Atika',now.toISOString())])],['Siti','Atika','Indah'],'day',now);
  assert.deepEqual(data.ranking.map(r=>r.rank),[1,1,0]);
 });
+
+test('all-time ranking includes prior months and years and does not reset at the next WIB day',()=>{
+ const records=[
+  row('1',[event('a','Siti','2025-01-01T01:00:00Z')]),
+  row('2',[event('b','Siti','2026-11-01T01:00:00Z'),event('c','Siti','2026-12-08T01:00:00Z')]),
+  row('3',[event('d','Atika','2026-12-07T16:59:00Z')]),
+  row('4',[event('e','Atika','2026-12-09T07:00:00Z')]),
+  row('5',[event('f','Siti','2026-12-01T01:00:00Z','Belum di follow up')])
+ ];
+ const current=FollowupActivity.activity(records,['Siti','Atika'],'all',now);
+ assert.equal(current.total,3);
+ assert.deepEqual(current.ranking.map(r=>[r.name,r.count]),[['Siti',2],['Atika',1]]);
+ const tomorrow=FollowupActivity.activity(records,['Siti','Atika'],'all',new Date('2026-12-09T01:00:00Z'));
+ assert.deepEqual(tomorrow,current);
+ assert.deepEqual(FollowupActivity.activity(records,['Siti','Atika'],undefined,now),current);
+});

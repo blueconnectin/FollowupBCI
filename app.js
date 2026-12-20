@@ -23,7 +23,6 @@ let ownerTab = 'all';
 let historyId = '';
 let editingId = '';
 let detailId = '';
-let activityPeriod = 'day';
 let customerStatusFilter = '';
 let officerFilter = '';
 let storageAvailable = true;
@@ -948,9 +947,8 @@ byId('filter-form').addEventListener('submit', event => {
   render();
 });
 function renderRace() {
-  const data = FollowupActivity.activity(customers, collectOfficers(officers, customers), activityPeriod);
+  const data = FollowupActivity.activity(customers, collectOfficers(officers, customers), 'all');
   byId('activity-total').textContent = data.total;
-  document.querySelectorAll('[data-period]').forEach(button => button.setAttribute('aria-pressed',button.dataset.period === activityPeriod));
   const leader = data.ranking[0]?.count || 1;
   const nodes = data.ranking.map((item,index) => {
     const lane = document.createElement('article');
@@ -989,10 +987,6 @@ function renderRace() {
   });
   byId('race-list').replaceChildren(...nodes);
 }
-document.querySelectorAll('[data-period]').forEach(button => button.addEventListener('click', () => {
-  activityPeriod = button.dataset.period;
-  renderRace();
-}));
 byId('open-officer-summary').addEventListener('click', () => {
   renderOfficerSummary();
   byId('officer-report-dialog').showModal();

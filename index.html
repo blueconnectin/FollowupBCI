@@ -16,10 +16,10 @@
 <link rel="stylesheet" href="style.css?v=23">
 <script defer src="exceljs.min.js"></script>
 <script defer src="billing.js?v=4"></script>
-<script defer src="activity.js?v=1"></script>
+<script defer src="activity.js?v=2"></script>
 <script defer src="sync-config.js?v=1"></script>
 <script defer src="sync.js?v=10"></script>
-<script defer src="app.js?v=27"></script>
+<script defer src="app.js?v=28"></script>
 </head>
 <body>
 <main class="wrap">
@@ -30,9 +30,8 @@
 </header>
 <p id="notice" role="status" hidden></p>
 <section id="summary-view" hidden>
-<div class="period-control"><span>Periode aktivitas</span><div role="group" aria-label="Periode aktivitas"><button data-period="day">Hari ini</button><button data-period="week">7 hari</button><button data-period="month">Bulan ini</button></div></div>
 <div class="team-metrics"><div><span>Sudah di-follow up</span><strong id="activity-total">0</strong></div><button data-work-stat="pending"><span>Perlu dihubungi</span><strong id="stat-followup">0</strong></button></div>
-<section class="race-panel"><h2>Peringkat petugas</h2><div id="race-list"></div><button id="open-officer-summary" class="text-action">Lihat detail per petugas <span aria-hidden="true">›</span></button></section>
+<section class="race-panel"><h2>Peringkat petugas</h2><p class="snapshot-caption">Akumulasi seluruh periode</p><div id="race-list"></div><button id="open-officer-summary" class="text-action">Lihat detail per petugas <span aria-hidden="true">›</span></button></section>
 <section class="outcome-panel"><h2>Hasil follow-up</h2><p class="snapshot-caption">Status siklus terbaru · seluruh periode</p><div id="summary" class="summary"></div>
 <div class="progress-panel"><div class="progress-head"><label for="progress">Progres follow-up</label><strong id="progress-percent">0%</strong></div><progress id="progress" value="0" max="100"></progress><p id="progress-detail"></p></div></section>
 <section class="customer-overview" aria-labelledby="customer-overview-title"><h2 id="customer-overview-title">Ringkasan status pelanggan</h2><p class="snapshot-caption">Siklus terbaru · seluruh petugas</p>

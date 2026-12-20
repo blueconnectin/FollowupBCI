@@ -4,11 +4,11 @@
   function dateKey(date) {
     return dateFormatter.format(date);
   }
-  function activity(records, names, period, now = new Date()) {
+  function activity(records, names, period = 'all', now = new Date()) {
     const latest = Billing.latest(records);
     const eligible = new Set([...latest.values()].filter(Billing.isEligible).map(row => row.customerId));
     const today = dateKey(now);
-    const start = period === 'month' ? today.slice(0,7) + '-01' : period === 'week'
+    const start = period === 'all' ? '' : period === 'month' ? today.slice(0,7) + '-01' : period === 'week'
       ? dateKey(new Date(Date.parse(today + 'T12:00:00+07:00') - 6 * 86400000)) : today;
     const credits = new Map(names.map(name => [name,new Set()]));
     const team = new Set();
