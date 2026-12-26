@@ -314,6 +314,7 @@ function makeCard(customer, phoneCounts) {
       'Halo Bapak/Ibu *' + name + '*,',
       'Kami dari Customer Service PT Blue Connect Indonesia (Mitra Starlite Ciamis).',
       'Kami ingin menindaklanjuti pembayaran layanan internet Bapak/Ibu dengan ID pelanggan *' + customer.customerId + '*.',
+      'Kami juga menawarkan *voucher potongan harga Rp35.000* apabila Bapak/Ibu bersedia mengaktifkan kembali layanan internet. Silakan konfirmasi kepada kami untuk memanfaatkan penawaran ini.',
       'Apabila sudah melakukan pembayaran, mohon kirimkan bukti pembayaran agar dapat kami bantu verifikasi. Jika belum, silakan informasikan rencana pembayaran atau kendala yang dialami agar dapat kami bantu.',
       'Terima kasih.'
     ].join('\n\n');
