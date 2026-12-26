@@ -313,10 +313,11 @@ function makeCard(customer, phoneCounts) {
     const message = [
       'Halo Bapak/Ibu *' + name + '*,',
       'Kami dari Customer Service PT Blue Connect Indonesia (Mitra Starlite Ciamis).',
-      'Kami ingin menindaklanjuti pembayaran layanan internet Bapak/Ibu dengan ID pelanggan *' + customer.customerId + '*.',
-      'Kami juga menawarkan *voucher potongan harga Rp35.000* apabila Bapak/Ibu bersedia mengaktifkan kembali layanan internet. Silakan konfirmasi kepada kami untuk memanfaatkan penawaran ini.',
-      'Apabila sudah melakukan pembayaran, mohon kirimkan bukti pembayaran agar dapat kami bantu verifikasi. Jika belum, silakan informasikan rencana pembayaran atau kendala yang dialami agar dapat kami bantu.',
-      'Terima kasih.'
+      'Kami ingin menindaklanjuti pembayaran dan kelanjutan layanan internet Bapak/Ibu dengan ID pelanggan *' + customer.customerId + '*.',
+      'Tersedia *voucher potongan harga Rp35.000* bagi Bapak/Ibu yang bersedia mengaktifkan kembali layanan internet.',
+      'Apakah Bapak/Ibu berkenan untuk aktif kembali? Silakan balas pesan ini agar kami dapat membantu prosesnya. Jika ada kendala pembayaran atau layanan, silakan sampaikan kepada kami.',
+      'Apabila Bapak/Ibu sudah melakukan pembayaran, mohon kirimkan bukti pembayaran untuk kami verifikasi.',
+      'Terima kasih atas waktu dan kepercayaan Bapak/Ibu. 🙏'
     ].join('\n\n');
     chat.href = 'https://wa.me/' + phone + '?text=' + encodeURIComponent(message);
   } else {
