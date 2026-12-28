@@ -715,6 +715,7 @@ function renderOfficerSummary() {
       ['Bersedia lanjut', counts[2]],
       ['Tidak bersedia', counts[3]],
       ['Masih mikir-mikir', counts[4]],
+      ['Sudah bayar (hasil follow-up)', counts[5]],
       ['Aktif kembali', assigned.filter(c => c.paymentStatus === 'Sudah bayar').length]
     ];
     for (const [index, [label, value]] of values.entries()) {

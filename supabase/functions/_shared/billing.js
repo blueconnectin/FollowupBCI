@@ -1,6 +1,6 @@
 /* Shared by the browser and the Supabase import handler. */
 (function (root) {
-  const statuses = ['Belum di follow up', 'Tidak ada respon/Jawaban', 'Bersedia lanjut', 'Tidak bersedia', 'Masih mikir-mikir'];
+  const statuses = ['Belum di follow up', 'Tidak ada respon/Jawaban', 'Bersedia lanjut', 'Tidak bersedia', 'Masih mikir-mikir', 'Sudah bayar'];
   const legacyStatuses = ['Belum di-follow up', 'Sudah dihubungi, belum ada jawaban', 'Bersedia pasang', 'Sudah dipasang Starlite'];
   const sourceStatuses = ['ISOLIR', 'PERANGKAT SIAP DIAMBIL', 'PERANGKAT SUDAH DIAMBIL'];
   const payments = ['Belum bayar', 'Sudah bayar', 'Menunggu verifikasi'];
@@ -32,6 +32,8 @@
       return clean;
     });
   }
+  // Reported payment remains unverified until the authoritative daily list confirms it.
+  function needsVerification(status) { return status === statuses[2] || status === statuses[5]; }
   function importDaily(current, incoming, at) {
     const rows = normalizeRows(incoming);
     const existing = new Map(current.map(row => [row.id, row]));
@@ -45,7 +47,7 @@
       const old = existing.get(id);
       const fasum = isFasum(source);
       const excluded = fasum || source.customerStatus === 'PERANGKAT SUDAH DIAMBIL';
-      const paymentStatus = old?.status === statuses[2] ? 'Menunggu verifikasi' : 'Belum bayar';
+      const paymentStatus = needsVerification(old?.status) ? 'Menunggu verifikasi' : 'Belum bayar';
       const row = {
         ...(old || {status:statuses[0],note:'',reminder:'',updated:'',officer:previousCycle?.officer || '',history:'[]'}),
         ...source, id, paymentStatus: excluded ? (old?.paymentStatus || 'Belum bayar') : paymentStatus,
@@ -71,7 +73,7 @@
   // Paid is confirmed only by the daily source; other payment states follow the follow-up result.
   function automaticPayment(row) {
     if (!isEligible(row) || row.paymentStatus === 'Sudah bayar') return row.paymentStatus;
-    return row.status === statuses[2] ? 'Menunggu verifikasi' : 'Belum bayar';
+    return needsVerification(row.status) ? 'Menunggu verifikasi' : 'Belum bayar';
   }
   function normalizePayment(row) {
     const paymentStatus = automaticPayment(row);

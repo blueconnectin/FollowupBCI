@@ -200,7 +200,7 @@ export async function handle(request, projectUrl, serviceKey, adminKey) {
     const query = storage(projectUrl, serviceKey);
     if (path === '/health' && request.method === 'GET') {
       await query('followup_state', {select:'id',limit:'1'});
-      return respond({ok:true});
+      return respond({ok:true, reportedPaidFollowup:true});
     }
     if (path === '/pair' && request.method === 'POST') return await pair(request, query);
     if (path === '/devices' || path.startsWith('/devices/')) {

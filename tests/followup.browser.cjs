@@ -33,7 +33,7 @@ const types={'.html':'text/html','.css':'text/css','.js':'text/javascript','.svg
   const check=async()=>assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+2),false,'Overflow '+width);
   const capture=async name=>{if(process.env.FOLLOWUP_UI_DIR&&[390,1440].includes(width)){fs.mkdirSync(process.env.FOLLOWUP_UI_DIR,{recursive:true});await page.screenshot({path:path.join(process.env.FOLLOWUP_UI_DIR,width+'-'+name+'.png'),animations:'disabled'});}};
   await check();await capture('customers');
-  await page.locator('.edit-result').first().click();await page.locator('#result-dialog[open]').waitFor();await check();await capture('result');await page.locator('#close-result').click();
+  await page.locator('.edit-result').first().click();await page.locator('#result-dialog[open]').waitFor();await check();await page.locator('input[name="result-status"][value="Sudah bayar"]').check();assert.equal(await page.locator('#result-payment').innerText(),'Menunggu verifikasi');await capture('result');await page.locator('#close-result').click();
   await page.locator('[data-view="summary"]').click();await page.locator('#summary-view').waitFor();
   assert.equal(await page.locator('#stat-due').innerText(),'2');assert.equal(await page.locator('#stat-verify').innerText(),'1');
   await page.locator('#race-period').selectOption('day');assert.equal(await page.locator('#activity-total').innerText(),'2');
@@ -45,6 +45,12 @@ const types={'.html':'text/html','.css':'text/css','.js':'text/javascript','.svg
   await page.evaluate(async row=>{const {customerId,billingCycle,name,phone,area,address,customerStatus,internetStart,internetEnd,isolationDate,isolationDays,billingType}=row;await previewDailyImport([{customerId,billingCycle,name,phone,area,address,customerStatus,internetStart,internetEnd,isolationDate,isolationDays,billingType}],'simulasi.xlsx');},records[0]);
   assert(await page.locator('#confirm-import').isDisabled());await page.locator('#import-complete').check();assert(await page.locator('#confirm-import').isEnabled());await page.locator('#cancel-import').click();
   await page.evaluate(()=>showSync('Akses dicabut. Buka tautan tim terbaru dari pengelola.'));assert.equal(await page.locator('#sync-brief').innerText(),'Akses dicabut');
+  await page.locator('[data-view="customers"]').click();await page.locator('.edit-result').first().click();
+  await page.locator('input[name="result-status"][value="Sudah bayar"]').check();
+  await page.locator('#result-form button[type="submit"]').click();
+  assert.equal(await page.locator('#result-dialog').evaluate(el=>el.open),false);
+  assert(await page.locator('.status-chip').filter({hasText:'Sudah bayar'}).count());
+  assert(await page.evaluate(()=>JSON.parse(localStorage.getItem('starlite-follow-up-v1')).customers.some(c=>c.status==='Sudah bayar'&&c.paymentStatus==='Menunggu verifikasi'&&JSON.parse(c.history).some(e=>e.status==='Sudah bayar'))));
   assert.deepEqual(errors,[]);await page.close();
  }
 }finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
