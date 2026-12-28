@@ -83,7 +83,7 @@ test('regular customer changed to FASUM exits collection without losing previous
 test('payment derives from follow-up while paid and excluded records are preserved', () => {
   const customer = B.importDaily([], [row('001'),row('002')], at).customers[0];
   for (const status of B.statuses) {
-    assert.equal(B.automaticPayment({...customer,status}), status === 'Bersedia lanjut' ? 'Menunggu verifikasi' : 'Belum bayar');
+    assert.equal(B.automaticPayment({...customer,status}), ['Bersedia lanjut','Sudah bayar'].includes(status) ? 'Menunggu verifikasi' : 'Belum bayar');
   }
   const willing = {...customer,status:'Bersedia lanjut'};
   const paid = B.importDaily([willing],[row('002')],at).customers.find(c=>c.id===willing.id);
@@ -108,4 +108,20 @@ test('paid customers become active again and reimport restores source status wit
   assert.equal(B.customerStatus(reopened[1]),'PERANGKAT SIAP DIAMBIL');
   assert.equal(reopened[0].note,'Janji bayar');
   assert.equal(reopened[0].history,'[{"id":"old"}]');
+});
+
+test('reported paid follow-up awaits verification and daily import remains authoritative', () => {
+  const source = {customerId:'PAID-TEST',billingCycle:'1',name:'Uji',phone:'',area:'',address:'',customerStatus:'ISOLIR',internetStart:'',internetEnd:'',isolationDate:'',isolationDays:'',billingType:'Reguler'};
+  const other = {...source,customerId:'OTHER'};
+  let {customers} = Billing.importDaily([], [source,other], '2026-12-28T00:00:00Z');
+  customers[0] = Billing.normalizePayment({...customers[0],status:'Sudah bayar'});
+  assert.equal(customers[0].paymentStatus,'Menunggu verifikasi');
+  customers = Billing.importDaily(customers,[source,other],'2026-12-28T01:00:00Z').customers;
+  assert.equal(customers[0].status,'Sudah bayar');
+  assert.equal(customers[0].paymentStatus,'Menunggu verifikasi');
+  customers = Billing.importDaily(customers,[other],'2026-12-29T01:00:00Z').customers;
+  assert.equal(customers[0].paymentStatus,'Sudah bayar');
+  assert.equal(customers[0].status,'Sudah bayar');
+  customers = Billing.importDaily(customers,[{...source,billingCycle:'2'},other],'2026-12-30T01:00:00Z').customers;
+  assert.equal(Billing.latest(customers).get(source.customerId).status,Billing.statuses[0]);
 });
