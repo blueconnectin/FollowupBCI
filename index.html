@@ -16,10 +16,10 @@
 <link rel="stylesheet" href="style.css?v=25">
 <script defer src="exceljs.min.js"></script>
 <script defer src="billing.js?v=5"></script>
-<script defer src="activity.js?v=3"></script>
+<script defer src="activity.js?v=4"></script>
 <script defer src="sync-config.js?v=1"></script>
 <script defer src="sync.js?v=11"></script>
-<script defer src="app.js?v=34"></script>
+<script defer src="app.js?v=35"></script>
 </head>
 <body>
 <main class="wrap">
@@ -31,10 +31,10 @@
 <p id="notice" role="status" hidden></p>
 <section id="summary-view" hidden>
 <section class="queue-panel" aria-labelledby="queue-title"><div class="queue-heading"><h2 id="queue-title">Prioritas tindak lanjut</h2><span>Tagihan aktif</span></div><div class="team-metrics"><button data-work-stat="pending"><span>Perlu dihubungi</span><strong id="stat-followup">0</strong></button><button data-work-stat="due"><span>Jadwal jatuh tempo</span><strong id="stat-due">0</strong><small id="stat-overdue">0 terlewat</small></button><button data-work-stat="verify"><span>Menunggu verifikasi</span><strong id="stat-verify">0</strong></button></div></section>
-<section class="race-panel"><div class="race-top"><div><h2>Peringkat petugas</h2><p class="snapshot-caption"><strong id="activity-total">0</strong> pelanggan ditindaklanjuti</p></div><label class="race-period"><span class="visually-hidden">Periode aktivitas</span><select id="race-period"><option value="all">Semua periode</option><option value="day">Hari ini</option><option value="week">7 hari terakhir</option><option value="month">Bulan ini</option></select></label></div><div id="race-list"></div><div class="race-actions"><button id="open-officer-summary" class="text-action">Lihat detail per petugas <span aria-hidden="true">›</span></button><button id="export-activity" type="button">Ekspor CSV</button></div></section>
-<section class="outcome-panel"><h2>Hasil follow-up</h2><p class="snapshot-caption">Status siklus terbaru · seluruh periode</p><div id="summary" class="summary"></div>
+<section class="race-panel"><div class="race-top"><div><h2>Peringkat petugas</h2><p class="snapshot-caption"><strong id="activity-total">0</strong> pelanggan unik · riwayat aktivitas</p></div><label class="race-period"><span class="visually-hidden">Periode aktivitas</span><select id="race-period"><option value="all">Semua periode</option><option value="day">Hari ini</option><option value="week">7 hari terakhir</option><option value="month">Bulan ini</option></select></label></div><div id="race-list"></div><div class="race-actions"><button id="open-officer-summary" class="text-action">Beban tagihan per petugas <span aria-hidden="true">›</span></button><button id="export-activity" type="button">Ekspor CSV</button></div></section>
+<section class="outcome-panel"><h2>Hasil follow-up</h2><p class="snapshot-caption">Tagihan aktif · siklus terbaru</p><div id="summary" class="summary"></div>
 <div class="progress-panel"><div class="progress-head"><label for="progress">Progres follow-up</label><strong id="progress-percent">0%</strong></div><progress id="progress" value="0" max="100"></progress><p id="progress-detail"></p></div></section>
-<section class="customer-overview" aria-labelledby="customer-overview-title"><h2 id="customer-overview-title">Ringkasan status pelanggan</h2><p class="snapshot-caption">Siklus terbaru · seluruh petugas</p>
+<section class="customer-overview" aria-labelledby="customer-overview-title"><h2 id="customer-overview-title">Ringkasan status pelanggan</h2><p class="snapshot-caption"><span id="customer-overview-count">0 pelanggan · 0 tagihan aktif</span></p>
 <div class="customer-status-summary">
 <button class="customer-status-metric" data-customer-summary="ISOLIR" data-customer-tone="isolir" type="button"><span>Isolir</span><strong id="customer-total-isolir">0</strong><small id="customer-share-isolir">0% dari total</small></button>
 <button class="customer-status-metric" data-customer-summary="PERANGKAT SIAP DIAMBIL" data-customer-tone="dismantle" type="button"><span>Dismantle</span><strong id="customer-total-dismantle">0</strong><small id="customer-share-dismantle">0% dari total</small></button>
@@ -94,7 +94,7 @@
 <label>Jadwal follow-up<select id="draft-work"><option value="all">Semua</option><option value="today">Hari ini</option><option value="overdue">Terlewat</option><option value="due">Hari ini &amp; terlewat</option><option value="pending">Belum di follow up</option></select></label>
 <div class="filter-dialog-actions"><button id="reset-draft" type="button">Reset</button><button class="save-result" type="submit">Terapkan filter</button></div>
 </form></dialog>
-<dialog id="officer-report-dialog" aria-labelledby="officer-summary-title"><div class="sheet-head"><h2 id="officer-summary-title">Ringkasan per petugas</h2><button id="close-officer-summary" type="button" aria-label="Tutup ringkasan petugas">×</button></div><p class="report-help">Status siklus terbaru berdasarkan petugas yang ditugaskan.</p><div id="officer-summary"></div></dialog>
+<dialog id="officer-report-dialog" aria-labelledby="officer-summary-title"><div class="sheet-head"><h2 id="officer-summary-title">Ringkasan per petugas</h2><button id="close-officer-summary" type="button" aria-label="Tutup ringkasan petugas">×</button></div><p class="report-help">Tagihan aktif per petugas yang ditugaskan. Pembayaran terverifikasi dihitung terpisah.</p><div id="officer-summary"></div></dialog>
 <div hidden><details class="customer-filter-panel"><summary class="compact-filter-toggle">Filter status dan jadwal</summary>
 <div class="filter-panel-head"><h3>Filter pelanggan</h3><button id="clear-filters" type="button" hidden>Reset filter</button></div>
 <div class="filter-panel-controls"><label>Pembayaran / arsip<select id="payment-filter"><option value="active">Belum bayar &amp; menunggu verifikasi</option><option value="current">Semua pembayaran — siklus terbaru</option><option value="unpaid">Belum bayar</option><option value="paid">Sudah bayar</option><option value="verify">Menunggu verifikasi</option><option value="fasum">FASUM — tidak ditagih</option><option value="excluded">Perangkat sudah diambil</option><option value="history">Semua siklus penagihan</option><option value="legacy">Arsip pemasangan lama</option></select></label><label>Status follow-up<select id="filter"></select></label>

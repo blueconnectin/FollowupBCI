@@ -40,8 +40,25 @@
     });
     return {ranking,total:team.size};
   }
-  function workQueue(records, now = new Date()) {
-    const current = [...Billing.latest(records).values()].filter(row => Billing.isEligible(row) && row.paymentStatus !== 'Sudah bayar');
+  // Separate current collection work from completed payments and excluded customers.
+  // Keep both views on the same latest-cycle snapshot, never on archived cycles.
+  function summarizeBilling(records) {
+    const latest = [...Billing.latest(records).values()];
+    const eligible = latest.filter(Billing.isEligible);
+    const paid = eligible.filter(row => row.paymentStatus === 'Sudah bayar');
+    const active = eligible.filter(row => row.paymentStatus !== 'Sudah bayar');
+    const outcomes = new Map(Billing.statuses.map(status => [status,0]));
+    const customerStatuses = new Map();
+    for (const row of latest) {
+      const status = Billing.customerStatus(row);
+      customerStatuses.set(status,(customerStatuses.get(status)||0)+1);
+    }
+    for (const row of active) outcomes.set(row.status,(outcomes.get(row.status)||0)+1);
+    return {latest,eligible,paid,active,outcomes,customerStatuses,
+      followedUp:active.length-(outcomes.get(Billing.statuses[0])||0)};
+  }
+  function workQueue(records, now = new Date(), snapshot = summarizeBilling(records)) {
+    const current = snapshot.active;
     const today = dateKey(now);
     const due = current.filter(row => row.reminder && row.reminder <= today);
     return {
@@ -78,5 +95,5 @@
     };
     return '\ufeff' + [['Petugas','Pelanggan ditindaklanjuti','Peringkat'], ...data.ranking.map(r => [r.name,r.count,r.rank || ''])].map(r => r.map(cell).join(',')).join('\r\n');
   }
-  root.FollowupActivity = {activity,dateKey,workQueue,prioritize,csvActivity};
+  root.FollowupActivity = {activity,dateKey,summarizeBilling,workQueue,prioritize,csvActivity};
 })(globalThis);

@@ -177,22 +177,26 @@ function setStatusFilter(value) {
   render();
 }
 
-function renderSummary(counts) {
+function renderSummary(snapshot) {
+  const counts = snapshot.outcomes;
+  for (const status of counts.keys()) {
+    if (status && !Array.from(filter.options).some(option => option.value === status)) filter.add(new Option(status,status));
+  }
   renderRace();
   if (byId('officer-report-dialog').open) renderOfficerSummary();
-  const total = currentBilling().length;
-  const followedUp = total - (counts.get(statuses[0]) || 0);
+  const total = snapshot.active.length;
+  const followedUp = snapshot.followedUp;
   const percent = total ? Math.round(followedUp / total * 100) : 0;
   byId('progress').value = percent;
   byId('progress-percent').textContent = percent + '%';
   byId('progress-detail').textContent = total
     ? followedUp + ' dari ' + total + ' pelanggan sudah ditindaklanjuti'
-    : 'Belum ada data pelanggan.';
+    : 'Tidak ada tagihan aktif.';
 
   const summary = byId('summary');
   const previousFocus = summary.contains(document.activeElement)
     ? document.activeElement.dataset.filter : undefined;
-  const tiles = ['', ...statuses].map((status, index) => {
+  const tiles = ['', ...counts.keys()].map((status, index) => {
     const tile = document.createElement('button');
     tile.className = 'tile';
     tile.dataset.tone = index - 1;
@@ -201,18 +205,19 @@ function renderSummary(counts) {
     const count = document.createElement('strong');
     count.textContent = status ? counts.get(status) || 0 : total;
     const label = document.createElement('span');
-    label.textContent = status || 'Total pelanggan';
+    label.textContent = status === 'Sudah bayar' ? 'Sudah bayar (laporan)' : status || 'Total tagihan aktif';
     tile.append(label, count);
     const share = document.createElement('span');
     share.className = 'outcome-share';
     share.textContent = total ? Math.round(Number(count.textContent) / total * 100) + '% dari total' : '0 pelanggan';
     tile.append(share);
     tile.addEventListener('click', () => {
+      search.value = '';
       workTab = 'all';
       ownerTab = 'all';
       officerFilter = '';
       customerStatusFilter = '';
-      byId('payment-filter').value = 'current';
+      byId('payment-filter').value = 'active';
       showView('customers');
       setStatusFilter(status);
       jumpToCustomers();
@@ -365,12 +370,6 @@ function makeCard(customer, phoneCounts) {
   return card;
 }
 
-function countStatuses() {
-  const counts = new Map();
-  for (const c of currentBilling()) counts.set(c.status, (counts.get(c.status) || 0) + 1);
-  return counts;
-}
-
 function render() {
   if (byId('customer-detail').open) renderDetail();
   const query = search.value.trim().toLowerCase();
@@ -380,7 +379,8 @@ function render() {
     const phone = normalizePhone(c.phone);
     if (phone) phoneCounts.set(phone, (phoneCounts.get(phone) || 0) + 1);
   }
-  const queue = FollowupActivity.workQueue(customers);
+  const snapshot = FollowupActivity.summarizeBilling(customers);
+  const queue = FollowupActivity.workQueue(customers, new Date(), snapshot);
   byId('stat-followup').textContent = queue.pending;
   byId('stat-due').textContent = queue.due;
   byId('stat-overdue').textContent = queue.overdue + ' terlewat';
@@ -392,10 +392,11 @@ function render() {
   if (byId('customer-sort').value === 'priority') visible = FollowupActivity.prioritize(visible, customers);
   renderFilterIndicator();
   byId('address-hint').hidden = true;
-  renderSummary(countStatuses());
-  const latestCustomers = [...billingIndex().values()];
+  renderSummary(snapshot);
+  const latestCustomers = snapshot.latest;
+  byId('customer-overview-count').textContent = latestCustomers.length.toLocaleString('id-ID') + ' pelanggan · ' + snapshot.active.length.toLocaleString('id-ID') + ' tagihan aktif';
   for (const [key, status] of [['isolir','ISOLIR'],['dismantle','PERANGKAT SIAP DIAMBIL'],['active','AKTIF KEMBALI'],['collected','PERANGKAT SUDAH DIAMBIL'],['fasum','FASUM']]) {
-    const count = latestCustomers.filter(customer => Billing.customerStatus(customer) === status).length;
+    const count = snapshot.customerStatuses.get(status) || 0;
     byId('customer-total-' + key).textContent = count;
     byId('customer-share-' + key).textContent = (latestCustomers.length ? Math.round(count / latestCustomers.length * 100) : 0) + '% dari total';
   }
@@ -689,10 +690,12 @@ document.querySelectorAll('[data-work-stat]').forEach(button => button.addEventL
 }));
 
 function renderOfficerSummary() {
+  const snapshot = FollowupActivity.summarizeBilling(customers);
   const names = collectOfficers(officers, customers);
-  if (currentBilling().some(customer => !customer.officer)) names.push('');
+  if (snapshot.eligible.some(customer => !customer.officer)) names.push('');
   const cards = names.map(name => {
-    const assigned = currentBilling().filter(customer => (customer.officer || '') === name);
+    const assigned = snapshot.active.filter(customer => (customer.officer || '') === name);
+    const confirmed = snapshot.paid.filter(customer => (customer.officer || '') === name).length;
     const counts = statuses.map(status => assigned.filter(customer => customer.status === status).length);
     const followedUp = assigned.length - counts[0];
     const percent = assigned.length ? Math.round(followedUp / assigned.length * 100) : 0;
@@ -708,15 +711,15 @@ function renderOfficerSummary() {
     progress.setAttribute('aria-label', 'Progres ' + (name || 'belum ditetapkan'));
     const metrics = document.createElement('dl');
     const values = [
-      ['Ditugaskan', assigned.length],
+      ['Tagihan aktif', assigned.length],
       ['Sudah ditindaklanjuti', followedUp],
       ['Belum di follow up', counts[0]],
       ['Tidak ada respon/Jawaban', counts[1]],
       ['Bersedia lanjut', counts[2]],
       ['Tidak bersedia', counts[3]],
       ['Masih mikir-mikir', counts[4]],
-      ['Sudah bayar (hasil follow-up)', counts[5]],
-      ['Aktif kembali', assigned.filter(c => c.paymentStatus === 'Sudah bayar').length]
+      ['Sudah bayar (laporan)', counts[5]],
+      ...Array.from(snapshot.outcomes.keys()).filter(status => !statuses.includes(status)).map(status => [status, assigned.filter(c => c.status === status).length])
     ];
     for (const [index, [label, value]] of values.entries()) {
       const group = document.createElement('div');
@@ -739,7 +742,10 @@ function renderOfficerSummary() {
       }
       metrics.append(group);
     }
-    card.append(title, caption, progress, metrics);
+    const paid = document.createElement('p');
+    paid.className = 'report-help';
+    paid.textContent = 'Sudah bayar terverifikasi: ' + confirmed.toLocaleString('id-ID') + ' pelanggan';
+    card.append(title, caption, progress, metrics, paid);
     return card;
   });
   byId('officer-summary').replaceChildren(...cards);
@@ -751,9 +757,6 @@ function billingIndex() {
     indexedCustomers = customers;
   }
   return latestBillingIndex;
-}
-function currentBilling() {
-  return [...billingIndex().values()].filter(Billing.isEligible);
 }
 function actionable(customer) {
   return Billing.isEligible(customer) && (billingIndex().get(customer.customerId)?.id === customer.id) && customer.paymentStatus !== 'Sudah bayar';
