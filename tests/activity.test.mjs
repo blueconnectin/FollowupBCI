@@ -70,3 +70,31 @@ test('activity CSV is formula safe and contains aggregate counts only',()=>{
  assert.match(csv,/"'=danger\(\)","2","1"/);
  assert.match(csv,/"Uji ""dua""","0",""/);
 });
+
+test('snapshot reconciles counts on one current-cycle active cohort without counting confirmed paid or exclusions as pending',()=>{
+ const pending=Billing.statuses[0], report='Sudah bayar';
+ const records=[
+  row('a',[],{id:'a-old',customerId:'a',billingCycle:'1',status:pending,paymentStatus:'Belum bayar'}),
+  row('a',[],{id:'a-new',customerId:'a',billingCycle:'2',status:pending,paymentStatus:'Sudah bayar'}),
+  row('b',[],{status:pending,paymentStatus:'Belum bayar'}),
+  row('c',[],{status:report,paymentStatus:'Menunggu verifikasi',reminder:'2026-12-08'}),
+  row('d',[],{status:pending,paymentStatus:'Belum bayar',billingType:'FASUM'}),
+  row('e',[],{status:pending,paymentStatus:'Belum bayar',customerStatus:'PERANGKAT SUDAH DIAMBIL'}),
+  row('f',[],{status:'Bersedia lanjut',paymentStatus:'Sudah bayar'}),
+  row('g',[],{status:'Tidak ada respon/Jawaban',paymentStatus:'Belum bayar',customerStatus:'PERANGKAT SIAP DIAMBIL'}),
+  {id:'legacy',status:'Belum di-follow up'}
+ ];
+ const s=FollowupActivity.summarizeBilling(records);
+ assert.equal(s.latest.length,7);
+ assert.equal(s.eligible.length,5);
+ assert.equal(s.active.length,3);
+ assert.equal(s.paid.length,2);
+ assert.equal(s.followedUp,2);
+ assert.equal(s.outcomes.get(pending),1);
+ assert.equal(s.outcomes.get(report),1);
+ assert.equal([...s.outcomes.values()].reduce((a,b)=>a+b,0),s.active.length);
+ assert.equal([...s.customerStatuses.values()].reduce((a,b)=>a+b,0),s.latest.length);
+ assert.equal(s.customerStatuses.get('AKTIF KEMBALI'),s.paid.length);
+ assert.equal(FollowupActivity.workQueue(records,now,s).pending,s.outcomes.get(pending));
+ assert.equal(FollowupActivity.workQueue(records,now,s).verify,1);
+});

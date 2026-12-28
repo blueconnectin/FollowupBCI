@@ -11,7 +11,9 @@ const records=[
  row('4','Pelanggan Uji 4',{paymentStatus:'Sudah bayar',status:'Bersedia lanjut'}),
  row('5','Pelanggan Uji 5',{billingType:'FASUM'}),
  row('6','Pelanggan Uji 6',{customerStatus:'PERANGKAT SUDAH DIAMBIL'}),
- row('7','Pelanggan Uji 7',{isolationDays:'25',officer:'Petugas Uji B'})
+ row('7','Pelanggan Uji 7',{isolationDays:'25',officer:'Petugas Uji B'}),
+ row('8','Pelanggan Uji 8',{paymentStatus:'Sudah bayar',officer:''}),
+ row('9','Siklus lama Uji 9',{customerId:'SIM-1',billingCycle:'0'})
 ];
 const types={'.html':'text/html','.css':'text/css','.js':'text/javascript','.svg':'image/svg+xml','.png':'image/png','.webmanifest':'application/manifest+json'};
 (async()=>{const browser=await chromium.launch({headless:true,...(process.env.FOLLOWUP_CHROME?{executablePath:process.env.FOLLOWUP_CHROME}:{})});try{
@@ -37,7 +39,29 @@ const types={'.html':'text/html','.css':'text/css','.js':'text/javascript','.svg
   await page.locator('[data-view="summary"]').click();await page.locator('#summary-view').waitFor();
   assert.equal(await page.locator('#stat-due').innerText(),'2');assert.equal(await page.locator('#stat-verify').innerText(),'1');
   await page.locator('#race-period').selectOption('day');assert.equal(await page.locator('#activity-total').innerText(),'2');
+  assert.equal(await page.locator('#summary .tile[data-filter=""] strong').innerText(),'4');
+  assert.equal(await page.locator('#summary .tile[data-filter="Belum di follow up"] strong').innerText(),'2');
+  assert.equal(await page.locator('#stat-followup').innerText(),'2');
+  assert.equal(await page.locator('#customer-total-active').innerText(),'2');
+  assert.equal(await page.locator('#customer-overview-count').innerText(),'8 pelanggan · 4 tagihan aktif');
+  assert.equal(await page.locator('#progress-percent').innerText(),'50%');
   await check();await capture('summary');
+  await page.locator('#open-officer-summary').click();
+  const totals=await page.locator('#officer-summary .assigned-total dd').allTextContents();
+  assert.equal(totals.reduce((sum,v)=>sum+parseInt(v,10),0),4);
+  assert((await page.locator('#officer-summary .report-help').allTextContents()).some(v=>v.includes('1 pelanggan')));
+  await page.locator('#close-officer-summary').click();
+  // A stale search cannot narrow a summary drill-down.
+  await page.locator('[data-view="customers"]').click();
+  await page.locator('#search').fill('tidak cocok');
+  assert.equal(await page.locator('.customer-name').count(),0);
+  await page.locator('[data-view="summary"]').click();
+  await page.locator('#summary .tile[data-filter="Belum di follow up"]').click();
+  assert.equal(await page.locator('.customer-name').count(),2);
+  await page.locator('[data-view="summary"]').click();
+  await page.locator('[data-customer-summary="AKTIF KEMBALI"]').click();
+  assert.equal(await page.locator('.customer-name').count(),2);
+  await page.locator('[data-view="summary"]').click();
   const download=page.waitForEvent('download');await page.locator('#export-activity').click();assert.match((await download).suggestedFilename(),/^aktivitas-followup-day-/);
   await page.locator('[data-work-stat="due"]').click();assert.equal(await page.locator('.customer-name').count(),2);
   await page.locator('[data-view="settings"]').click();await page.locator('#settings-view').waitFor();await check();await capture('settings');
