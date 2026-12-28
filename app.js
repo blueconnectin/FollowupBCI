@@ -260,7 +260,11 @@ function updateCardMeta(card, customer) {
   const parts = [];
   if (customer.reminder) {
     const reminder = new Date(customer.reminder + 'T00:00:00');
-    if (Number.isFinite(reminder.valueOf())) parts.push('Follow-up berikutnya ' + reminder.toLocaleDateString('id-ID', {dateStyle:'medium'}));
+    if (Number.isFinite(reminder.valueOf())) {
+      const prefix = actionable(customer) && customer.reminder < todayKey() ? 'Jadwal terlewat · ' : actionable(customer) && customer.reminder === todayKey() ? 'Jadwal hari ini · ' : 'Follow-up berikutnya · ';
+      parts.push(prefix + reminder.toLocaleDateString('id-ID', {dateStyle:'medium'}));
+      meta.dataset.due = actionable(customer) && customer.reminder <= todayKey() ? 'true' : 'false';
+    }
   }
 
   meta.textContent = parts.join(' · ');
@@ -399,7 +403,7 @@ function render() {
   document.querySelectorAll('[data-owner]').forEach(button => button.setAttribute('aria-pressed', button.dataset.owner === ownerTab));
   const pages = Math.max(1, Math.ceil(visible.length / pageSize));
   page = Math.min(page, pages - 1);
-  byId('count').textContent = visible.length + ' siklus tagihan ditampilkan';
+  byId('count').textContent = visible.length + ' siklus tagihan';
   byId('clear-filters').hidden = !selected && !search.value && workTab === 'all' && ownerTab === 'all' && byId('payment-filter').value === 'active' && !customerStatusFilter && !officerFilter;
   const list = byId('list');
   list.replaceChildren(...visible.slice(page * pageSize, (page + 1) * pageSize).map(c => makeCard(c, phoneCounts)));

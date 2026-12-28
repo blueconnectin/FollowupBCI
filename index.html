@@ -13,13 +13,13 @@
 <link rel="icon" type="image/svg+xml" href="assets/bci-logo.svg">
 <link rel="apple-touch-icon" href="assets/bci-icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="style.css?v=24">
+<link rel="stylesheet" href="style.css?v=25">
 <script defer src="exceljs.min.js"></script>
 <script defer src="billing.js?v=4"></script>
 <script defer src="activity.js?v=3"></script>
 <script defer src="sync-config.js?v=1"></script>
 <script defer src="sync.js?v=11"></script>
-<script defer src="app.js?v=32"></script>
+<script defer src="app.js?v=33"></script>
 </head>
 <body>
 <main class="wrap">
@@ -72,10 +72,10 @@
 <section id="customers-view" class="workspace" aria-labelledby="customer-title">
 <h2 id="customer-title" class="visually-hidden" tabindex="-1">Pelanggan</h2>
 <div class="filters" id="customer-filters" role="search" aria-label="Cari dan saring pelanggan">
-<label class="search-field"><span class="visually-hidden">Cari pelanggan</span><span class="search-symbol" aria-hidden="true">⌕</span><input id="search" type="search" placeholder="Cari nama, ID, nomor, atau alamat"></label><button id="open-filter" class="filter-trigger" type="button" aria-haspopup="dialog"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 6h8m4 0h6M3 12h3m4 0h11M3 18h11m4 0h3"/><circle cx="13" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="16" cy="18" r="2"/></svg><span>Filter</span><span id="filter-count" hidden></span></button>
+<label class="search-field"><span class="visually-hidden">Cari pelanggan</span><span class="search-symbol" aria-hidden="true">⌕</span><input id="search" type="search" placeholder="Cari pelanggan…"></label><button id="open-filter" class="filter-trigger" type="button" aria-haspopup="dialog"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 6h8m4 0h6M3 12h3m4 0h11M3 18h11m4 0h3"/><circle cx="13" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="16" cy="18" r="2"/></svg><span>Filter</span><span id="filter-count" hidden></span></button>
 </div>
 <div class="owner-tabs" role="group" aria-label="Pembagian pelanggan"><button data-owner="mine">Pelanggan saya</button><button data-owner="all">Semua petugas</button></div>
-<div id="filter-indicator" class="filter-indicator" hidden></div><div class="list-toolbar"><p id="count" class="result-count" aria-live="polite"></p><label><span class="visually-hidden">Urutkan pelanggan</span><select id="customer-sort"><option value="priority">Prioritas tindak lanjut</option><option value="original">Urutan data</option></select></label></div>
+<div id="filter-indicator" class="filter-indicator" hidden></div><div class="list-toolbar"><p id="count" class="result-count" aria-live="polite"></p><label><span class="visually-hidden">Urutkan pelanggan</span><select id="customer-sort"><option value="priority">Prioritas</option><option value="original">Urutan data</option></select></label></div>
 <p id="address-hint" class="storage" hidden>Impor ulang Excel asli untuk melengkapi alamat dari impor sebelumnya.</p>
 <div id="list"></div>
 <nav class="pager" id="pager" aria-label="Halaman pelanggan" hidden>

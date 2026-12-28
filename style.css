@@ -735,3 +735,11 @@ dialog[open]::backdrop { opacity:1; }
  .list-toolbar select {max-width:175px;font-size:.72rem}
  .list-toolbar .result-count {font-size:.72rem}
 }
+
+.race-actions {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;margin-top:8px;padding-top:10px;border-top:1px solid #e7edf7}
+.race-actions .text-action {margin:0;width:auto;justify-content:flex-start;padding:8px 0;text-align:left}
+.race-actions #export-activity {white-space:nowrap}
+.race-top h2 {font-size:1.1rem;line-height:1.35}
+.race-lane {margin-top:14px}
+.fresh-card .meta[data-due="true"] {color:#90520c;background:#fff7e9;border-radius:8px;font-weight:650;padding:8px 10px}
+@media(max-width:400px){.race-actions{gap:7px}.race-actions .text-action{font-size:.75rem;gap:4px}.race-actions .text-action>span{font-size:1.15rem}}
