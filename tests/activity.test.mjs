@@ -98,3 +98,27 @@ test('snapshot reconciles counts on one current-cycle active cohort without coun
  assert.equal(FollowupActivity.workQueue(records,now,s).pending,s.outcomes.get(pending));
  assert.equal(FollowupActivity.workQueue(records,now,s).verify,1);
 });
+
+test('historical detail matches ranking, separates paid and previous billing cycles, and deduplicates team customers',()=>{
+ const pending=Billing.statuses[0], followed=Billing.statuses[1], at='2026-12-07T01:00:00Z';
+ const records=[
+  row('a',[event('a1','Siti',at),event('a2','Atika',at)],{status:followed,officer:'Indah',paymentStatus:'Belum bayar'}),
+  row('b',[event('b1','Siti',at)],{status:Billing.statuses[2],paymentStatus:'Sudah bayar'}),
+  row('c',[event('c1','Atika',at)],{id:'c-old',customerId:'c',billingCycle:'1',status:followed,paymentStatus:'Belum bayar'}),
+  row('c',[],{id:'c-new',customerId:'c',billingCycle:'2',status:pending,paymentStatus:'Belum bayar'}),
+  row('d',[],{status:pending,paymentStatus:'Belum bayar'}),
+  row('e',[event('e1','Siti',at)],{status:followed,billingType:'FASUM'}),
+  row('f',[event('f1','Indah',at)],{status:followed,customerStatus:'PERANGKAT SUDAH DIAMBIL'})
+ ];
+ const snapshot=FollowupActivity.summarizeBilling(records);
+ const detail=FollowupActivity.historicalSummary(records,['Siti','Atika','Indah'],now,snapshot);
+ const ranking=FollowupActivity.activity(records,['Siti','Atika','Indah'],'all',now);
+ assert.equal(detail.total,3);
+ assert.equal(detail.total,ranking.total);
+ assert.deepEqual(detail.ranking,ranking.ranking);
+ assert.deepEqual([detail.current,detail.confirmed,detail.earlier],[1,1,1]);
+ assert.equal(detail.current+detail.confirmed+detail.earlier,detail.total);
+ assert.equal(detail.ranking.reduce((total,item)=>total+item.count,0),4);
+ assert.equal(snapshot.followedUp,1);
+ assert.equal(FollowupActivity.historicalSummary([],[],now).total,0);
+});

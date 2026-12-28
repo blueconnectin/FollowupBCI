@@ -692,7 +692,15 @@ document.querySelectorAll('[data-work-stat]').forEach(button => button.addEventL
 function renderOfficerSummary() {
   const snapshot = FollowupActivity.summarizeBilling(customers);
   const names = collectOfficers(officers, customers);
+  const historical = FollowupActivity.historicalSummary(customers, names, new Date(), snapshot);
+  const creditByOfficer = new Map(historical.ranking.map(item => [item.name,item.count]));
+  // Former or reassigned officers with recorded work must remain visible in the cumulative report.
+  for (const name of creditByOfficer.keys()) if (!names.includes(name)) names.push(name);
   if (snapshot.eligible.some(customer => !customer.officer)) names.push('');
+  byId('officer-history-total').textContent = historical.total.toLocaleString('id-ID');
+  byId('officer-history-current').textContent = historical.current.toLocaleString('id-ID');
+  byId('officer-history-confirmed').textContent = historical.confirmed.toLocaleString('id-ID');
+  byId('officer-history-earlier').textContent = historical.earlier.toLocaleString('id-ID');
   const cards = names.map(name => {
     const assigned = snapshot.active.filter(customer => (customer.officer || '') === name);
     const confirmed = snapshot.paid.filter(customer => (customer.officer || '') === name).length;
@@ -703,8 +711,16 @@ function renderOfficerSummary() {
     card.className = 'officer-report';
     const title = document.createElement('h3');
     title.textContent = name || 'Belum ditetapkan';
+    const cumulative = document.createElement('div');
+    cumulative.className = 'officer-cumulative';
+    const cumLabel = document.createElement('span');
+    cumLabel.textContent = 'Follow-up semua periode';
+    const cumTotal = document.createElement('strong');
+    cumTotal.className = 'officer-cumulative-count';
+    cumTotal.textContent = (creditByOfficer.get(name) || 0).toLocaleString('id-ID');
+    cumulative.append(cumLabel, cumTotal);
     const caption = document.createElement('p');
-    caption.textContent = followedUp + ' dari ' + assigned.length + ' pelanggan ditindaklanjuti · ' + percent + '%';
+    caption.textContent = 'Tagihan aktif: ' + followedUp + ' dari ' + assigned.length + ' ditindaklanjuti · ' + percent + '%';
     const progress = document.createElement('progress');
     progress.max = 100;
     progress.value = percent;
@@ -745,7 +761,7 @@ function renderOfficerSummary() {
     const paid = document.createElement('p');
     paid.className = 'report-help';
     paid.textContent = 'Sudah bayar terverifikasi: ' + confirmed.toLocaleString('id-ID') + ' pelanggan';
-    card.append(title, caption, progress, metrics, paid);
+    card.append(title, cumulative, caption, progress, metrics, paid);
     return card;
   });
   byId('officer-summary').replaceChildren(...cards);
