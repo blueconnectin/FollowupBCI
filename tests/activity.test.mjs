@@ -41,3 +41,32 @@ test('all-time ranking includes prior months and years and does not reset at the
  assert.deepEqual(tomorrow,current);
  assert.deepEqual(FollowupActivity.activity(records,['Siti','Atika'],undefined,now),current);
 });
+
+test('work queue counts only latest actionable billing cycles including due and verify',()=>{
+ const records=[
+  row('a',[],{id:'a-old',customerId:'a',billingCycle:'1',status:Billing.statuses[0],reminder:'2026-12-01'}),
+  row('a',[],{id:'a-new',customerId:'a',billingCycle:'2',status:Billing.statuses[0],paymentStatus:'Belum bayar',reminder:'2026-12-08'}),
+  row('b',[],{status:Billing.statuses[2],paymentStatus:'Menunggu verifikasi',reminder:'2026-12-07'}),
+  row('c',[],{status:Billing.statuses[0],paymentStatus:'Sudah bayar',reminder:'2026-12-07'}),
+  row('d',[],{status:Billing.statuses[0],billingType:'FASUM',reminder:'2026-12-07'})
+ ];
+ assert.deepEqual(FollowupActivity.workQueue(records,now),{active:2,pending:1,due:2,overdue:1,verify:1});
+ assert.deepEqual(FollowupActivity.prioritize(records,records,now).slice(0,2).map(r=>r.id),['b','a-new']);
+});
+test('prioritization sorts overdue, today, uncontacted and then others without altering original',()=>{
+ const records=[
+ row('a',[],{paymentStatus:'Menunggu verifikasi',status:Billing.statuses[2]}),
+ row('b',[],{paymentStatus:'Belum bayar',status:Billing.statuses[0],isolationDays:'11'}),
+ row('c',[],{paymentStatus:'Belum bayar',status:Billing.statuses[0],isolationDays:'25'}),
+ row('d',[],{paymentStatus:'Belum bayar',status:Billing.statuses[0],reminder:'2026-12-08'}),
+ row('e',[],{paymentStatus:'Belum bayar',status:Billing.statuses[2],reminder:'2026-12-07'}),
+ row('f',[],{paymentStatus:'Sudah bayar',status:Billing.statuses[0],reminder:'2026-12-01'})
+ ];
+ assert.deepEqual(FollowupActivity.prioritize(records,records,now).map(r=>r.id),['e','d','c','b','a','f']);
+ assert.equal(records[0].id,'a');
+});
+test('activity CSV is formula safe and contains aggregate counts only',()=>{
+ const csv=FollowupActivity.csvActivity({ranking:[{name:'=danger()',count:2,rank:1},{name:'Uji "dua"',count:0,rank:0}]});
+ assert.match(csv,/"'=danger\(\)","2","1"/);
+ assert.match(csv,/"Uji ""dua""","0",""/);
+});

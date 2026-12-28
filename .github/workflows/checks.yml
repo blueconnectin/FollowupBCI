@@ -1,0 +1,28 @@
+name: Validate Follow-up
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - run: node --test tests/*.test.mjs
+      - run: node --check app.js && node --check activity.js && node --check billing.js && node --check sync.js
+      - name: Test synthetic Follow-up on desktop and mobile
+        run: |
+          npm install --prefix "$RUNNER_TEMP/followup-browser" --no-save --no-audit --no-fund playwright@1.58.2
+          FOLLOWUP_CHROME="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+          if [ -z "$FOLLOWUP_CHROME" ]; then "$RUNNER_TEMP/followup-browser/node_modules/.bin/playwright" install chromium; fi
+          FOLLOWUP_UI_DIR="$RUNNER_TEMP/followup-ui" FOLLOWUP_CHROME="$FOLLOWUP_CHROME" FOLLOWUP_PLAYWRIGHT="$RUNNER_TEMP/followup-browser/node_modules/playwright" node tests/followup.browser.cjs
+      - name: Upload synthetic UI screenshots
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: followup-ui-simulation
+          path: ${{ runner.temp }}/followup-ui/
+          if-no-files-found: error
+          retention-days: 5

@@ -40,5 +40,43 @@
     });
     return {ranking,total:team.size};
   }
-  root.FollowupActivity = {activity,dateKey};
+  function workQueue(records, now = new Date()) {
+    const current = [...Billing.latest(records).values()].filter(row => Billing.isEligible(row) && row.paymentStatus !== 'Sudah bayar');
+    const today = dateKey(now);
+    const due = current.filter(row => row.reminder && row.reminder <= today);
+    return {
+      active: current.length,
+      pending: current.filter(row => row.status === Billing.statuses[0]).length,
+      due: due.length,
+      overdue: due.filter(row => row.reminder < today).length,
+      verify: current.filter(row => row.paymentStatus === 'Menunggu verifikasi').length
+    };
+  }
+  function prioritize(records, all, now = new Date()) {
+    const today = dateKey(now), current = Billing.latest(all);
+    const rank = row => {
+      if (!Billing.isEligible(row) || current.get(row.customerId)?.id !== row.id || row.paymentStatus === 'Sudah bayar') return 4;
+      if (row.reminder && row.reminder < today) return 0;
+      if (row.reminder === today) return 1;
+      if (row.status === Billing.statuses[0]) return 2;
+      return 3;
+    };
+    const days = row => /^\d+$/.test(String(row.isolationDays ?? '')) && Number.isSafeInteger(Number(row.isolationDays)) ? Number(row.isolationDays) : -1;
+    return [...records].sort((a,b) => {
+      const left = rank(a), right = rank(b);
+      if (left !== right) return left - right;
+      if (left === 4) return 0;
+      if (left < 2 && a.reminder !== b.reminder) return a.reminder.localeCompare(b.reminder);
+      return days(b) - days(a);
+    });
+  }
+  function csvActivity(data) {
+    const cell = value => {
+      let text = String(value ?? '');
+      if (/^[\s]*[=+\-@]/.test(text)) text = "'" + text;
+      return '"' + text.replaceAll('"', '""') + '"';
+    };
+    return '\ufeff' + [['Petugas','Pelanggan ditindaklanjuti','Peringkat'], ...data.ranking.map(r => [r.name,r.count,r.rank || ''])].map(r => r.map(cell).join(',')).join('\r\n');
+  }
+  root.FollowupActivity = {activity,dateKey,workQueue,prioritize,csvActivity};
 })(globalThis);

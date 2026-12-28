@@ -376,12 +376,16 @@ function render() {
     const phone = normalizePhone(c.phone);
     if (phone) phoneCounts.set(phone, (phoneCounts.get(phone) || 0) + 1);
   }
-  const assigned = currentBilling();
-  byId('stat-followup').textContent = assigned.filter(c => c.paymentStatus !== 'Sudah bayar' && c.status === statuses[0]).length;
-  const visible = customers.filter(c => matchesPayment(c) && matchesExtraFilters(c) &&
+  const queue = FollowupActivity.workQueue(customers);
+  byId('stat-followup').textContent = queue.pending;
+  byId('stat-due').textContent = queue.due;
+  byId('stat-overdue').textContent = queue.overdue + ' terlewat';
+  byId('stat-verify').textContent = queue.verify;
+  let visible = customers.filter(c => matchesPayment(c) && matchesExtraFilters(c) &&
     (ownerTab !== 'mine' || Boolean(activeOfficer && c.officer === activeOfficer)) && matchesWork(c) && (!selected || c.status === selected) &&
     [c.name, c.phone, c.customerId || '', c.address ?? '', c.area, normalizePhone(c.phone)].some(value => value.toLowerCase().includes(query))
   );
+  if (byId('customer-sort').value === 'priority') visible = FollowupActivity.prioritize(visible, customers);
   renderFilterIndicator();
   byId('address-hint').hidden = true;
   renderSummary(countStatuses());
@@ -420,6 +424,7 @@ function render() {
 filter.replaceChildren(new Option('Semua status', ''), ...statuses.map(value => new Option(value, value)));
 filter.addEventListener('change', () => setStatusFilter(filter.value));
 search.addEventListener('input', () => { page = 0; render(); });
+byId('customer-sort').addEventListener('change', () => { page = 0; render(); });
 byId('clear-filters').addEventListener('click', () => {
   search.value = '';
   customerStatusFilter = '';
@@ -514,8 +519,7 @@ render();
 initSync();
 
 function todayKey() {
-  const date = new Date();
-  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
+  return FollowupActivity.dateKey(new Date());
 }
 function dueToday(customer) {
   return Boolean(customer.reminder && customer.reminder <= todayKey() &&
@@ -666,18 +670,19 @@ document.querySelectorAll('[data-owner]').forEach(button => button.addEventListe
 }));
 byId('active-officer').addEventListener('change', () => { page = 0; render(); });
 
-byId('stat-followup').parentElement.addEventListener('click', () => {
+document.querySelectorAll('[data-work-stat]').forEach(button => button.addEventListener('click', () => {
   search.value = '';
   customerStatusFilter = '';
   officerFilter = '';
   ownerTab = 'all';
   filter.value = '';
-  byId('payment-filter').value = 'active';
+  byId('payment-filter').value = button.dataset.workStat === 'verify' ? 'verify' : 'active';
   showView('customers');
-  workTab = 'pending';
+  workTab = button.dataset.workStat === 'verify' ? 'all' : button.dataset.workStat;
   page = 0;
   render();
-});
+  jumpToCustomers();
+}));
 
 function renderOfficerSummary() {
   const names = collectOfficers(officers, customers);
@@ -765,6 +770,7 @@ function matchesPayment(customer) {
 byId('payment-filter').addEventListener('change', () => { page = 0; render(); });
 
 let pendingImport = null;
+let importing = false;
 async function previewDailyImport(rows, filename) {
   if (connection.token) {
     await synchronize();
@@ -772,7 +778,7 @@ async function previewDailyImport(rows, filename) {
   }
   const snapshot = connection.token ? await syncRequest('/state') : {customers, revision:0};
   const plan = Billing.importDaily(snapshot.customers, rows, new Date().toISOString());
-  pendingImport = {rows, filename, revision:snapshot.revision, customers:plan.customers};
+  pendingImport = {rows, filename, revision:snapshot.revision, customers:plan.customers, token:connection.token, localBase:customers};
   const stats = plan.stats;
   byId('import-preview-text').textContent = filename + ' · ' + rows.length + ' pelanggan. '
     + stats.newCycles + ' siklus baru, ' + stats.updated + ' diperbarui, '
@@ -780,25 +786,32 @@ async function previewDailyImport(rows, filename) {
     + (stats.fasum || 0) + ' FASUM tidak ditagih, '
     + stats.reopened + ' muncul kembali sebagai belum bayar.';
   byId('import-complete').checked = false;
+  byId('import-complete').disabled = false;
   byId('confirm-import').disabled = true;
   byId('import-preview').showModal();
 }
 byId('import-complete').addEventListener('change', event => {
   byId('confirm-import').disabled = !event.target.checked;
 });
-byId('cancel-import').addEventListener('click', () => { pendingImport = null; byId('import-preview').close(); });
+byId('cancel-import').addEventListener('click', () => { if (!importing) { pendingImport = null; byId('import-preview').close(); } });
+byId('import-preview').addEventListener('cancel', event => { if (importing) event.preventDefault(); else pendingImport = null; });
 byId('confirm-import').addEventListener('click', async () => {
-  if (!pendingImport || !byId('import-complete').checked) return;
+  if (importing || !pendingImport || !byId('import-complete').checked) return;
+  importing = true;
   const button = byId('confirm-import');
   button.disabled = true;
+  byId('cancel-import').disabled = true;
+  byId('import-complete').disabled = true;
   try {
+    if (connection.token !== pendingImport.token || (!connection.token && customers !== pendingImport.localBase)) throw new Error('Koneksi atau data lokal berubah. Tinjau ulang impor.');
     if (connection.token) {
       if (syncing || connection.pending.length) throw new Error('Data berubah. Tutup preview dan impor ulang setelah sinkronisasi.');
       const data = await syncRequest('/billing-import', {method:'PATCH',payload:{rows:pendingImport.rows,filename:pendingImport.filename,revision:pendingImport.revision}});
+      if (connection.token !== pendingImport.token) throw new Error('Koneksi berubah. Periksa status impor sebelum mencoba kembali.');
       applyTeamState(data, connection);
       revisionSeen = data.revision;
       showSync('Tersinkron dengan tim');
-    } else if (!persist(pendingImport.customers, 'Impor harian tersimpan di browser.')) return;
+    } else if (!persist(pendingImport.customers, 'Impor harian tersimpan di browser.')) throw new Error('Impor tidak dapat disimpan.');
     pendingImport = null;
     byId('import-preview').close();
     search.value = '';
@@ -812,7 +825,14 @@ byId('confirm-import').addEventListener('click', async () => {
   } catch (error) {
     notify(error.message);
     byId('import-preview-text').textContent += ' Gagal: ' + error.message + ' Tutup dan tinjau ulang impor.';
-  } finally { button.disabled = false; }
+    pendingImport = null;
+    byId('import-complete').checked = false;
+  } finally {
+    importing = false;
+    byId('cancel-import').disabled = false;
+    byId('import-complete').disabled = !pendingImport;
+    button.disabled = !pendingImport || !byId('import-complete').checked;
+  }
 });
 
 function openDetail(id) {
@@ -950,7 +970,7 @@ byId('filter-form').addEventListener('submit', event => {
   render();
 });
 function renderRace() {
-  const data = FollowupActivity.activity(customers, collectOfficers(officers, customers), 'all');
+  const data = FollowupActivity.activity(customers, collectOfficers(officers, customers), byId('race-period').value);
   byId('activity-total').textContent = data.total;
   const leader = data.ranking[0]?.count || 1;
   const nodes = data.ranking.map((item,index) => {
@@ -990,6 +1010,19 @@ function renderRace() {
   });
   byId('race-list').replaceChildren(...nodes);
 }
+byId('race-period').addEventListener('change', renderRace);
+byId('export-activity').addEventListener('click', () => {
+  const period = byId('race-period').value;
+  const data = FollowupActivity.activity(customers, collectOfficers(officers, customers), period);
+  const url = URL.createObjectURL(new Blob([FollowupActivity.csvActivity(data)], {type:'text/csv;charset=utf-8'}));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'aktivitas-followup-' + period + '-' + todayKey() + '.csv';
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+});
 byId('open-officer-summary').addEventListener('click', () => {
   renderOfficerSummary();
   byId('officer-report-dialog').showModal();

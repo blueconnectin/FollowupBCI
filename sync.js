@@ -56,9 +56,13 @@ function showSync(message) {
   byId('sync-status').classList.toggle('connected', message === 'Tersinkron dengan tim');
   const visibleStatus = document.getElementById('sync-brief');
   if (visibleStatus) {
-    visibleStatus.textContent = message === 'Tersinkron dengan tim' ? '✓ Tersinkron'
-      : message === 'Perubahan menunggu sinkronisasi' ? 'Menyimpan…'
-      : connection.token ? 'Sinkronisasi…' : 'Mode lokal';
+    const state = message === 'Tersinkron dengan tim' ? 'ready'
+      : /dicabut|tidak valid/.test(message) ? 'revoked'
+      : /terputus|belum dapat|tidak tersedia|cadangan/.test(message) ? 'offline'
+      : /menunggu sinkronisasi|berubah/.test(message) ? 'pending'
+      : connection.token ? 'connecting' : 'local';
+    visibleStatus.textContent = ({ready:'Tersinkron',revoked:'Akses dicabut',offline:'Periksa koneksi',pending:'Belum tersinkron',connecting:'Menghubungkan…',local:'Mode lokal'})[state];
+    visibleStatus.dataset.state = state;
     visibleStatus.title = message;
   }
   byId('pair-form').hidden = Boolean(connection.token);

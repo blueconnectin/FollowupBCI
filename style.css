@@ -696,3 +696,42 @@ dialog[open]::backdrop { opacity:1; }
 
 .fresh-card .overdue-info {display:flex;align-items:center;gap:7px;padding:9px 11px;border-radius:10px;background:#fff7e9;color:#985000;font-size:.8rem;font-weight:600;line-height:1.4;}
 .fresh-card .overdue-info .ui-icon {width:17px;height:17px;flex-basis:17px;}
+
+/* Priorities and reporting: existing BCI palette, clear actionable hierarchy. */
+.queue-panel {background:#fff;border:1px solid #dce5f3;border-radius:18px;padding:18px;margin:0 0 18px}
+.queue-heading,.race-top {display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:14px}
+.queue-heading h2 {font-size:1.25rem;color:#17264a}
+.queue-heading>span {font-size:.78rem;color:#52647f;white-space:nowrap;align-self:center}
+.queue-panel .team-metrics {grid-template-columns:repeat(3,minmax(0,1fr));margin:0;gap:10px}
+.queue-panel .team-metrics>button {background:#eef4ff;color:#264b9a;border:1px solid #d6e3fa;border-top:3px solid #426be0;min-width:0}
+.queue-panel .team-metrics>button[data-work-stat="due"] {background:#fff8e7;color:#865009;border-color:#f6e0ad;border-top-color:#d89b29}
+.queue-panel .team-metrics>button[data-work-stat="verify"] {background:#eaf8f5;color:#196954;border-color:#ccece2;border-top-color:#259c85}
+.queue-panel .team-metrics>button:hover {filter:brightness(.98)}
+.queue-panel .team-metrics strong {font-variant-numeric:tabular-nums;font-size:1.9rem}
+.queue-panel .team-metrics span {font-size:.82rem;line-height:1.35;overflow-wrap:anywhere}
+.queue-panel .team-metrics small {font-size:.72rem;color:#865009;line-height:1.3}
+.race-top .race-period {min-width:0}
+.race-top select {margin:0;min-height:38px;font-size:.8rem;font-weight:600}
+.race-actions {display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:16px}
+.race-actions>button {min-height:40px}
+.list-toolbar {display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 0}
+.list-toolbar .result-count {margin:0;min-width:0}
+.list-toolbar select {margin:0;min-height:40px;font-size:.8rem;max-width:220px}
+#sync-brief[data-state="ready"] {background:#e8f8ef;color:#17633d}
+#sync-brief[data-state="offline"],#sync-brief[data-state="pending"] {background:#fff2d9;color:#8a5010}
+#sync-brief[data-state="revoked"] {background:#fff0f0;color:#aa2929}
+@media(max-width:680px){
+ .queue-panel {padding:14px;margin-bottom:14px}
+ .queue-heading h2 {font-size:1.05rem}
+ .queue-heading>span {font-size:.7rem}
+ .queue-panel .team-metrics {gap:7px}
+ .queue-panel .team-metrics>button {padding:10px 8px;border-radius:12px}
+ .queue-panel .team-metrics strong {font-size:1.55rem}
+ .queue-panel .team-metrics span {font-size:.73rem}
+ .queue-panel .team-metrics small {font-size:.65rem}
+ .race-top {align-items:flex-start}
+ .race-top select {font-size:.72rem;max-width:132px}
+ .race-actions>button {font-size:.78rem}
+ .list-toolbar select {max-width:175px;font-size:.72rem}
+ .list-toolbar .result-count {font-size:.72rem}
+}

@@ -1,0 +1,50 @@
+const {chromium}=require(process.env.FOLLOWUP_PLAYWRIGHT||'playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const base='https://followup.test';
+const date=new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Jakarta'});
+const yesterday=new Date(Date.now()-86400000).toLocaleDateString('sv-SE',{timeZone:'Asia/Jakarta'});
+const now=new Date().toISOString();
+const row=(id,name,extra={})=>({id,customerId:'SIM-'+id,billingCycle:'1',name,phone:'',area:'Area simulasi',address:'Alamat simulasi',customerStatus:'ISOLIR',billingType:'Reguler',internetStart:'',internetEnd:'',isolationDate:'',isolationDays:'12',note:'',reminder:'',updated:now,officer:'Petugas Uji A',status:'Belum di follow up',paymentStatus:'Belum bayar',history:'[]',...extra});
+const records=[
+ row('1','Pelanggan Uji 1',{isolationDays:'5'}),
+ row('2','Pelanggan Uji 2',{reminder:yesterday,isolationDays:'16',status:'Masih mikir-mikir',history:JSON.stringify([{id:'event1',at:now,officer:'Petugas Uji A',status:'Masih mikir-mikir',note:'Simulasi',reminder:yesterday}])}),
+ row('3','Pelanggan Uji 3',{reminder:date,status:'Bersedia lanjut',paymentStatus:'Menunggu verifikasi',history:JSON.stringify([{id:'event2',at:now,officer:'Petugas Uji B',status:'Bersedia lanjut',note:'Simulasi',reminder:date}])}),
+ row('4','Pelanggan Uji 4',{paymentStatus:'Sudah bayar',status:'Bersedia lanjut'}),
+ row('5','Pelanggan Uji 5',{billingType:'FASUM'}),
+ row('6','Pelanggan Uji 6',{customerStatus:'PERANGKAT SUDAH DIAMBIL'}),
+ row('7','Pelanggan Uji 7',{isolationDays:'25',officer:'Petugas Uji B'})
+];
+const types={'.html':'text/html','.css':'text/css','.js':'text/javascript','.svg':'image/svg+xml','.png':'image/png','.webmanifest':'application/manifest+json'};
+(async()=>{const browser=await chromium.launch({headless:true,...(process.env.FOLLOWUP_CHROME?{executablePath:process.env.FOLLOWUP_CHROME}:{})});try{
+ for(const width of [360,390,768,1440]){
+  const page=await browser.newPage({viewport:{width,height:950}}),errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.addInitScript(records=>localStorage.setItem('starlite-follow-up-v1',JSON.stringify({version:1,customers:records,officers:['Petugas Uji A','Petugas Uji B'],activeOfficer:'Petugas Uji A'})),records);
+  await page.route('**/*',route=>{
+   const u=new URL(route.request().url());if(u.origin!==base)return route.abort();
+   const f=path.join('.',u.pathname==='/'?'index.html':u.pathname.slice(1));
+   if(!fs.existsSync(f)||!fs.statSync(f).isFile())return route.fulfill({status:404,body:''});
+   let data=fs.readFileSync(f);
+   // Avoid showing existing staff names: substitute synthetic actors in the test-only fixture.
+   if(u.pathname==='/app.js')data=data.toString().replace(/const defaultOfficers = \[[\s\S]*?\];/,"const defaultOfficers = ['Petugas Uji A','Petugas Uji B'];");
+   return route.fulfill({contentType:types[path.extname(f)]||'application/octet-stream',body:data});
+  });
+  await page.goto(base);await page.locator('.customer-name').first().waitFor();
+  assert.equal(await page.locator('.customer-name').first().innerText(),'Pelanggan Uji 2');
+  const check=async()=>assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+2),false,'Overflow '+width);
+  const capture=async name=>{if(process.env.FOLLOWUP_UI_DIR&&[390,1440].includes(width)){fs.mkdirSync(process.env.FOLLOWUP_UI_DIR,{recursive:true});await page.screenshot({path:path.join(process.env.FOLLOWUP_UI_DIR,width+'-'+name+'.png'),animations:'disabled'});}};
+  await check();await capture('customers');
+  await page.locator('.edit-result').first().click();await page.locator('#result-dialog[open]').waitFor();await check();await capture('result');await page.locator('#close-result').click();
+  await page.locator('[data-view="summary"]').click();await page.locator('#summary-view').waitFor();
+  assert.equal(await page.locator('#stat-due').innerText(),'2');assert.equal(await page.locator('#stat-verify').innerText(),'1');
+  await page.locator('#race-period').selectOption('day');assert.equal(await page.locator('#activity-total').innerText(),'2');
+  await check();await capture('summary');
+  const download=page.waitForEvent('download');await page.locator('#export-activity').click();assert.match((await download).suggestedFilename(),/^aktivitas-followup-day-/);
+  await page.locator('[data-work-stat="due"]').click();assert.equal(await page.locator('.customer-name').count(),2);
+  await page.locator('[data-view="settings"]').click();await page.locator('#settings-view').waitFor();await check();await capture('settings');
+  // Exercise the complete-list safeguard and prevent stale local imports; no real server calls.
+  await page.evaluate(async row=>{const {customerId,billingCycle,name,phone,area,address,customerStatus,internetStart,internetEnd,isolationDate,isolationDays,billingType}=row;await previewDailyImport([{customerId,billingCycle,name,phone,area,address,customerStatus,internetStart,internetEnd,isolationDate,isolationDays,billingType}],'simulasi.xlsx');},records[0]);
+  assert(await page.locator('#confirm-import').isDisabled());await page.locator('#import-complete').check();assert(await page.locator('#confirm-import').isEnabled());await page.locator('#cancel-import').click();
+  await page.evaluate(()=>showSync('Akses dicabut. Buka tautan tim terbaru dari pengelola.'));assert.equal(await page.locator('#sync-brief').innerText(),'Akses dicabut');
+  assert.deepEqual(errors,[]);await page.close();
+ }
+}finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
