@@ -3,17 +3,18 @@ const base='https://followup.test';
 const date=new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Jakarta'});
 const yesterday=new Date(Date.now()-86400000).toLocaleDateString('sv-SE',{timeZone:'Asia/Jakarta'});
 const now=new Date().toISOString();
+const old='2025-01-01T00:00:00.000Z';
 const row=(id,name,extra={})=>({id,customerId:'SIM-'+id,billingCycle:'1',name,phone:'',area:'Area simulasi',address:'Alamat simulasi',customerStatus:'ISOLIR',billingType:'Reguler',internetStart:'',internetEnd:'',isolationDate:'',isolationDays:'12',note:'',reminder:'',updated:now,officer:'Petugas Uji A',status:'Belum di follow up',paymentStatus:'Belum bayar',history:'[]',...extra});
 const records=[
  row('1','Pelanggan Uji 1',{isolationDays:'5'}),
- row('2','Pelanggan Uji 2',{reminder:yesterday,isolationDays:'16',status:'Masih mikir-mikir',history:JSON.stringify([{id:'event1',at:now,officer:'Petugas Uji A',status:'Masih mikir-mikir',note:'Simulasi',reminder:yesterday}])}),
+ row('2','Pelanggan Uji 2',{reminder:yesterday,isolationDays:'16',status:'Masih mikir-mikir',history:JSON.stringify([{id:'event1',at:now,officer:'Petugas Uji A',status:'Masih mikir-mikir',note:'Simulasi',reminder:yesterday},{id:'event-old-overlap',at:old,officer:'Petugas Uji B',status:'Tidak ada respon/Jawaban'}])}),
  row('3','Pelanggan Uji 3',{reminder:date,status:'Bersedia lanjut',paymentStatus:'Menunggu verifikasi',history:JSON.stringify([{id:'event2',at:now,officer:'Petugas Uji B',status:'Bersedia lanjut',note:'Simulasi',reminder:date}])}),
- row('4','Pelanggan Uji 4',{paymentStatus:'Sudah bayar',status:'Bersedia lanjut'}),
+ row('4','Pelanggan Uji 4',{paymentStatus:'Sudah bayar',status:'Bersedia lanjut',history:JSON.stringify([{id:'event-old-paid',at:old,officer:'Petugas Uji A',status:'Bersedia lanjut'}])}),
  row('5','Pelanggan Uji 5',{billingType:'FASUM'}),
  row('6','Pelanggan Uji 6',{customerStatus:'PERANGKAT SUDAH DIAMBIL'}),
  row('7','Pelanggan Uji 7',{isolationDays:'25',officer:'Petugas Uji B'}),
  row('8','Pelanggan Uji 8',{paymentStatus:'Sudah bayar',officer:''}),
- row('9','Siklus lama Uji 9',{customerId:'SIM-1',billingCycle:'0'})
+ row('9','Siklus lama Uji 9',{customerId:'SIM-1',billingCycle:'0',history:JSON.stringify([{id:'event-old-cycle',at:old,officer:'Petugas Uji B',status:'Tidak ada respon/Jawaban'}])})
 ];
 const types={'.html':'text/html','.css':'text/css','.js':'text/javascript','.svg':'image/svg+xml','.png':'image/png','.webmanifest':'application/manifest+json'};
 (async()=>{const browser=await chromium.launch({headless:true,...(process.env.FOLLOWUP_CHROME?{executablePath:process.env.FOLLOWUP_CHROME}:{})});try{
@@ -47,6 +48,14 @@ const types={'.html':'text/html','.css':'text/css','.js':'text/javascript','.svg
   assert.equal(await page.locator('#progress-percent').innerText(),'50%');
   await check();await capture('summary');
   await page.locator('#open-officer-summary').click();
+  assert.equal(await page.locator('#officer-history-total').innerText(),'4');
+  assert.equal(await page.locator('#officer-history-current').innerText(),'2');
+  assert.equal(await page.locator('#officer-history-confirmed').innerText(),'1');
+  assert.equal(await page.locator('#officer-history-earlier').innerText(),'1');
+  const totalA=page.locator('.officer-report').filter({has:page.getByRole('heading',{name:'Petugas Uji A',exact:true})}).locator('.officer-cumulative-count');
+  const totalB=page.locator('.officer-report').filter({has:page.getByRole('heading',{name:'Petugas Uji B',exact:true})}).locator('.officer-cumulative-count');
+  assert.equal(await totalA.innerText(),'2');assert.equal(await totalB.innerText(),'3');
+  await check();await capture('cumulative-summary');
   const totals=await page.locator('#officer-summary .assigned-total dd').allTextContents();
   assert.equal(totals.reduce((sum,v)=>sum+parseInt(v,10),0),4);
   assert((await page.locator('#officer-summary .report-help').allTextContents()).some(v=>v.includes('1 pelanggan')));

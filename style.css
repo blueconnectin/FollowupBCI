@@ -743,3 +743,18 @@ dialog[open]::backdrop { opacity:1; }
 .race-lane {margin-top:14px}
 .fresh-card .meta[data-due="true"] {color:#90520c;background:#fff7e9;border-radius:8px;font-weight:650;padding:8px 10px}
 @media(max-width:400px){.race-actions{gap:7px}.race-actions .text-action{font-size:.75rem;gap:4px}.race-actions .text-action>span{font-size:1.15rem}}
+
+/* Historical follow-up totals share the existing Blue Connect reporting theme. */
+.history-overview {border:1px solid #d9e5f9;background:#f1f6ff;border-radius:12px;padding:14px;margin:14px 0 10px;}
+.history-overview-head {display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:10px;}
+.history-overview-head h3 {font-size:1rem;line-height:1.35;color:#17294e;}
+.history-overview-head p {font-size:.78rem;color:#546580;margin-top:3px;}
+.history-overview-head > strong {font-size:2.25rem;line-height:1.15;color:#1455e8;font-variant-numeric:tabular-nums;}
+.history-breakdown {display:grid;gap:0;margin:0;border-top:1px solid #d9e5f9;}
+.history-breakdown > div {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:9px 0;border-bottom:1px solid #d9e5f9;}
+.history-breakdown > div:last-child {border-bottom:0;padding-bottom:0;}
+.history-breakdown dt {font-size:.82rem;color:#465370;line-height:1.4;}
+.history-breakdown dd {margin:0;font-size:1rem;font-weight:750;color:#17294e;font-variant-numeric:tabular-nums;}
+.officer-cumulative {display:flex;justify-content:space-between;align-items:center;gap:8px;background:#edf3ff;color:#214ea9;border-radius:8px;padding:10px 12px;margin:10px 0;}
+.officer-cumulative span {font-size:.84rem;font-weight:650;}
+.officer-cumulative strong {font-size:1.25rem;font-weight:750;font-variant-numeric:tabular-nums;}

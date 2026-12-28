@@ -4,7 +4,7 @@
   function dateKey(date) {
     return dateFormatter.format(date);
   }
-  function activity(records, names, period = 'all', now = new Date()) {
+  function collectActivity(records, names, period = 'all', now = new Date()) {
     const latest = Billing.latest(records);
     const eligible = new Set([...latest.values()].filter(Billing.isEligible).map(row => row.customerId));
     const today = dateKey(now);
@@ -38,7 +38,25 @@
       if (index === 0 || ranking[index-1].count !== item.count) rank = index + 1;
       item.rank = item.count ? rank : 0;
     });
-    return {ranking,total:team.size};
+    return {ranking,total:team.size,team};
+  }
+  function activity(records, names, period = 'all', now = new Date()) {
+    const {ranking,total} = collectActivity(records,names,period,now);
+    return {ranking,total};
+  }
+  // The cumulative report deliberately uses the exact same credit ledger as the ranking.
+  // Break the unique team total into disjoint cohorts based on the most recent billing cycle.
+  function historicalSummary(records, names, now = new Date(), snapshot = summarizeBilling(records)) {
+    const {ranking,total,team} = collectActivity(records,names,'all',now);
+    const paid = new Set(snapshot.paid.map(row => row.customerId));
+    const activeFollowed = new Set(snapshot.active.filter(row => row.status !== Billing.statuses[0]).map(row => row.customerId));
+    let current = 0, confirmed = 0, earlier = 0;
+    for (const id of team) {
+      if (paid.has(id)) confirmed++;
+      else if (activeFollowed.has(id)) current++;
+      else earlier++;
+    }
+    return {ranking,total,current,confirmed,earlier};
   }
   // Separate current collection work from completed payments and excluded customers.
   // Keep both views on the same latest-cycle snapshot, never on archived cycles.
@@ -95,5 +113,5 @@
     };
     return '\ufeff' + [['Petugas','Pelanggan ditindaklanjuti','Peringkat'], ...data.ranking.map(r => [r.name,r.count,r.rank || ''])].map(r => r.map(cell).join(',')).join('\r\n');
   }
-  root.FollowupActivity = {activity,dateKey,summarizeBilling,workQueue,prioritize,csvActivity};
+  root.FollowupActivity = {activity,historicalSummary,dateKey,summarizeBilling,workQueue,prioritize,csvActivity};
 })(globalThis);
