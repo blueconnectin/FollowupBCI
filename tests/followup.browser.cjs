@@ -37,13 +37,27 @@ const types={'.html':'text/html','.css':'text/css','.js':'text/javascript','.svg
   const check=async()=>assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+2),false,'Overflow '+width);
   const capture=async name=>{if(process.env.FOLLOWUP_UI_DIR&&[390,1440].includes(width)){fs.mkdirSync(process.env.FOLLOWUP_UI_DIR,{recursive:true});await page.screenshot({path:path.join(process.env.FOLLOWUP_UI_DIR,width+'-'+name+'.png'),animations:'disabled'});}};
   await check();await capture('customers');
-  await page.locator('.edit-result').first().click();await page.locator('#result-dialog[open]').waitFor();await check();await page.locator('input[name="result-status"][value="Sudah bayar"]').check();assert.equal(await page.locator('#result-payment').innerText(),'Menunggu verifikasi');await capture('result');await page.locator('#close-result').click();
+  for(const control of await page.locator('.fresh-card').first().locator('.customer-name,.card-secondary button,.edit-result').all()){
+   assert((await control.boundingBox()).height>=44,'Touch target '+width);
+  }
+  await page.locator('.view-detail').first().click();
+  assert(await page.locator('#customer-detail details[data-section="Tindak lanjut"]').evaluate(el=>el.open));
+  const extra=page.locator('#customer-detail details').first(); assert(!(await extra.evaluate(el=>el.open)));
+  await extra.locator('summary').click(); assert(await extra.locator('dl').isVisible());
+  await page.locator('#close-detail').click();
+  await page.locator('.edit-result').first().click();await page.locator('#result-dialog[open]').waitFor();await check();await page.locator('input[name="result-status"][value="Sudah bayar"]').check();assert.equal(await page.locator('#result-payment').innerText(),'Menunggu verifikasi');assert(await page.locator('#result-payment-help').isVisible());await capture('result');
+  page.once('dialog', dialog=>dialog.dismiss());await page.locator('#close-result').click();assert(await page.locator('#result-dialog').evaluate(el=>el.open));
+  page.once('dialog', dialog=>dialog.accept());await page.locator('#close-result').click();assert(!(await page.locator('#result-dialog').evaluate(el=>el.open)));
   await page.locator('[data-view="summary"]').click();await page.locator('#summary-view').waitFor();
   assert.equal(await page.locator('#stat-due').innerText(),'2');assert.equal(await page.locator('#stat-verify').innerText(),'1');
   await page.locator('#race-period').selectOption('day');assert.equal(await page.locator('#activity-total').innerText(),'2');
   assert.equal(await page.locator('#summary .tile[data-filter=""] strong').innerText(),'5');
   assert.equal(await page.locator('#summary .tile[data-filter="Aktif Kembali"] strong').innerText(),'1');
   assert.equal(await page.locator('#summary .tile[data-filter="Sudah bayar"] strong').innerText(),'1');
+  assert.equal(await page.locator('#summary-total .tile').count(),1);
+  assert.equal(await page.locator('#summary-outcomes .outcome-meter').count(),6);
+  assert.equal(await page.locator('#summary .tile[data-filter="Aktif Kembali"] .outcome-meter').evaluate(el=>el.style.getPropertyValue('--share')),'20%');
+  assert.equal(await page.locator('#summary .tile[data-filter="Tidak bersedia"] .outcome-meter').evaluate(el=>el.style.getPropertyValue('--share')),'0%');
   assert.equal(await page.locator('#summary .tile[data-filter="Belum di follow up"]').count(),0);
   const totals=await page.locator('#summary .tile:not([data-filter=""]) strong').allTextContents();
   assert.equal(totals.reduce((sum,v)=>sum+Number(v),0),5);
@@ -55,6 +69,7 @@ const types={'.html':'text/html','.css':'text/css','.js':'text/javascript','.svg
   assert.equal(await page.locator('#customer-overview-count').innerText(),'8 pelanggan · 4 tagihan aktif');
   assert.equal(await page.locator('#progress-percent').innerText(),'20%');
   await check();await capture('summary');
+  await page.locator('.queue-panel').evaluate(el=>el.scrollIntoView({block:'start'}));await capture('summary-priorities');
   await page.locator('#open-officer-summary').click();
   assert.equal(await page.locator('#officer-history-total').innerText(),'5');
   assert.equal(await page.locator('#officer-history-outcomes [data-tone="active-again"] dd').innerText(),'1');
@@ -81,6 +96,9 @@ const types={'.html':'text/html','.css':'text/css','.js':'text/javascript','.svg
   await page.locator('[data-view="customers"]').click();
   await page.locator('#search').fill('tidak cocok');
   assert.equal(await page.locator('.customer-name').count(),0);
+  assert.equal(await page.locator('#list-empty-title').innerText(),'Tidak ada pelanggan yang cocok');
+  await page.locator('#clear-filters').click();assert.equal(await page.locator('#search').inputValue(),'');
+  await page.locator('#search').fill('tidak cocok');
   await page.locator('[data-view="summary"]').click();
   await page.locator('#summary .tile[data-filter="Sudah bayar"]').click();
   assert.equal(await page.locator('.customer-name').count(),1);
@@ -112,6 +130,9 @@ const types={'.html':'text/html','.css':'text/css','.js':'text/javascript','.svg
   assert.equal(await page.locator('#result-dialog').evaluate(el=>el.open),false);
   assert(await page.locator('.status-chip').filter({hasText:'Sudah bayar'}).count());
   assert(await page.evaluate(()=>JSON.parse(localStorage.getItem('starlite-follow-up-v1')).customers.some(c=>c.status==='Sudah bayar'&&c.paymentStatus==='Menunggu verifikasi'&&JSON.parse(c.history).some(e=>e.status==='Sudah bayar'))));
+  const snapshots=await page.evaluate(()=>localStorage.getItem('starlite-follow-up-v1'));
+  await page.evaluate(()=>document.getElementById('result-form').dispatchEvent(new Event('submit',{cancelable:true})));
+  assert.equal(await page.evaluate(()=>localStorage.getItem('starlite-follow-up-v1')),snapshots,'Closed form cannot create duplicate events');
   assert.deepEqual(errors,[]);await page.close();
  }
 }finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
