@@ -64,6 +64,7 @@ function showSync(message) {
     visibleStatus.textContent = ({ready:'Tersinkron',revoked:'Akses dicabut',offline:'Periksa koneksi',pending:'Belum tersinkron',connecting:'Menghubungkan…',local:'Mode lokal'})[state];
     visibleStatus.dataset.state = state;
     visibleStatus.title = message;
+    if (typeof renderEmptyState === 'function') renderEmptyState();
   }
   byId('pair-form').hidden = Boolean(connection.token);
   byId('unlink').hidden = !connection.token;

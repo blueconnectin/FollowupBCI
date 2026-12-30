@@ -22,6 +22,8 @@ let workTab = 'all';
 let ownerTab = 'all';
 let historyId = '';
 let editingId = '';
+let resultBaseline = '';
+let resultSaving = false;
 let detailId = '';
 let customerStatusFilter = '';
 let officerFilter = '';
@@ -229,18 +231,36 @@ function renderSummary(snapshot, historical) {
     const share = document.createElement('span');
     share.className = 'outcome-share';
     share.textContent = total ? Math.round(Number(count.textContent) / total * 100) + '% dari total' : '0 pelanggan';
-    tile.append(share);
+    if (status) {
+      tile.append(share);
+      const marker = document.createElement('span');
+      marker.className = 'outcome-meter';
+      marker.setAttribute('aria-hidden', 'true');
+      marker.style.setProperty('--share', (total ? Number(count.textContent) / total * 100 : 0) + '%');
+      tile.append(marker);
+    }
     tile.addEventListener('click', () => openHistoricalCustomers(status));
     return tile;
   });
-  summary.replaceChildren(...tiles);
+  byId('summary-total').replaceChildren(tiles[0]);
+  byId('summary-outcomes').replaceChildren(...tiles.slice(1));
   tiles.find(tile => tile.dataset.filter === previousFocus)?.focus({preventScroll: true});
 }
 
 function updateStatusChip(card, status) {
   const chip = card.querySelector('.status-chip');
-  chip.textContent = status;
+  chip.textContent = outcomeLabel(status);
   chip.dataset.tone = statuses.indexOf(status);
+}
+
+function displayPayment(element, status) {
+  element.textContent = status;
+  element.dataset.paymentTone = status === 'Sudah bayar' ? 'paid' : status === 'Menunggu verifikasi' ? 'review' : status === 'Belum bayar' ? 'due' : 'neutral';
+}
+function displayResultPayment(customer) {
+  const status = Billing.automaticPayment(customer);
+  displayPayment(byId('result-payment'), status);
+  byId('result-payment-help').hidden = status !== 'Menunggu verifikasi';
 }
 
 function updateCustomer(customer, update, message, active = activeOfficer) {
@@ -287,6 +307,7 @@ function updateCardMeta(card, customer) {
 
 function makeCard(customer, phoneCounts) {
   const card = byId('card').content.firstElementChild.cloneNode(true);
+  card.dataset.rowId = customer.id;
   const phone = normalizePhone(customer.phone);
   const name = customer.name || 'Tanpa nama';
   card.querySelector('.customer-name').textContent = name;
@@ -329,7 +350,7 @@ function makeCard(customer, phoneCounts) {
   billing.textContent = customer.customerId
     ? 'ID ' + customer.customerId + ' · Billing ke-' + customer.billingCycle
     : 'Arsip follow-up pemasangan';
-  card.querySelector('.payment-chip').textContent = Billing.isFasum(customer) ? 'FASUM · Tidak ditagih' : customer.paymentStatus || 'Arsip';
+  displayPayment(card.querySelector('.payment-chip'), Billing.isFasum(customer) ? 'FASUM · Tidak ditagih' : customer.paymentStatus || 'Arsip');
   card.querySelector('.edit-result').disabled = !actionable(customer);
   card.querySelector('.phone').textContent = customer.phone || 'Nomor belum tersedia';
   const address = card.querySelector('.address');
@@ -352,6 +373,7 @@ function makeCard(customer, phoneCounts) {
   } else {
     chat.querySelector('span').textContent = actionable(customer) ? 'Nomor perlu diperiksa' : 'Tindak lanjut ditutup';
     chat.removeAttribute('target');
+    chat.setAttribute('aria-disabled','true');
   }
 
   const handling = card.querySelector('.handling');
@@ -360,7 +382,7 @@ function makeCard(customer, phoneCounts) {
     handling.textContent = 'Sedang ditangani ' + customer.handlingOfficer;
   }
   chat.addEventListener('click', event => {
-    if (!chat.href) return;
+    if (!chat.hasAttribute('href')) { event.preventDefault(); return; }
     if (!activeOfficer) {
       event.preventDefault();
       notify('Pilih petugas aktif sebelum menghubungi pelanggan.');
@@ -433,14 +455,22 @@ function render() {
   const pages = Math.max(1, Math.ceil(visible.length / pageSize));
   page = Math.min(page, pages - 1);
   byId('count').textContent = visible.length + (cumulativeScope ? ' pelanggan unik' : ' siklus tagihan');
-  byId('clear-filters').hidden = !selected && !search.value && workTab === 'all' && ownerTab === 'all' && byId('payment-filter').value === 'active' && !customerStatusFilter && !officerFilter;
   const list = byId('list');
+  const focused = list.contains(document.activeElement) ? document.activeElement : null;
+  const focusedRow = focused?.closest('[data-row-id]')?.dataset.rowId;
+  const controls = ['customer-name','edit-result','view-detail','view-history','wa'];
+  const focusControl = controls.find(key => focused?.classList.contains(key));
   list.replaceChildren(...visible.slice(page * pageSize, (page + 1) * pageSize).map(c => makeCard(c, phoneCounts)));
   if (!visible.length) {
-    const empty = document.createElement('p');
-    empty.className = 'empty';
-    empty.textContent = customers.some(customer => customer.customerId) ? 'Tidak ada siklus tagihan yang cocok dengan filter.' : 'Impor Excel penagihan harian melalui Pengaturan untuk mulai. Data pemasangan lama tersedia melalui filter Arsip pemasangan lama.';
+    const empty = document.createElement('section');
+    empty.className = 'empty list-empty';
+    empty.setAttribute('aria-labelledby', 'list-empty-title');
     list.append(empty);
+    renderEmptyState();
+  }
+  if (focusControl && focusedRow) {
+    [...list.querySelectorAll('[data-row-id]')].find(card => card.dataset.rowId === focusedRow)
+      ?.querySelector('.' + focusControl)?.focus({preventScroll:true});
   }
   byId('backup').disabled = !customers.length;
   byId('pager').hidden = pages <= 1;
@@ -454,11 +484,51 @@ function render() {
   byId('next').disabled = page + 1 === pages;
 }
 
+function renderEmptyState() {
+  const panel = byId('list').querySelector('.list-empty');
+  if (!panel) return;
+  const hasBilling = customers.some(customer => customer.customerId);
+  const hasFilter = Boolean(search.value.trim() || filterCount());
+  const syncState = byId('sync-brief').dataset.state;
+  const syncMessage = byId('sync-status').textContent;
+  let heading = 'Belum ada data pelanggan';
+  let explanation = 'Impor Excel penagihan harian dari Pengaturan untuk mulai.';
+  let actionLabel = 'Buka Pengaturan';
+  let action = () => { showView('settings'); window.scrollTo(0,0); byId('settings-title').focus(); };
+  if (!storageAvailable) {
+    heading = 'Data belum dapat dibaca';
+    explanation = 'Periksa browser yang digunakan sebelumnya atau pulihkan dari cadangan. Hindari menganggap data kosong.';
+  } else if (!customers.length && (syncState === 'connecting' || (connection.token && syncing && !syncState))) {
+    heading = 'Memuat data tim…';
+    explanation = 'Tunggu hingga sinkronisasi selesai.';
+    actionLabel = '';
+  } else if (!customers.length && ['offline','revoked','pending'].includes(syncState)) {
+    heading = 'Data tim belum tersedia';
+    explanation = syncMessage || 'Periksa koneksi dan akses perangkat.';
+  } else if (hasBilling && hasFilter) {
+    heading = 'Tidak ada pelanggan yang cocok';
+    explanation = 'Ubah pencarian atau reset filter untuk menampilkan daftar aktif.';
+    actionLabel = 'Reset pencarian & filter';
+    action = resetCustomerFilters;
+  } else if (hasBilling) {
+    heading = 'Tidak ada tagihan aktif';
+    explanation = 'Lihat siklus terbaru, hasil kumulatif, atau arsip melalui Filter.';
+    actionLabel = 'Buka filter';
+    action = () => byId('open-filter').click();
+  } else if (customers.length) {
+    explanation = 'Impor Excel penagihan harian melalui Pengaturan. Data pemasangan lama tersedia melalui filter Arsip pemasangan lama.';
+  }
+  const title = document.createElement('h3'); title.id = 'list-empty-title'; title.textContent = heading;
+  const description = document.createElement('p'); description.textContent = explanation;
+  panel.replaceChildren(title,description);
+  if (actionLabel) { const button = document.createElement('button'); button.type = 'button'; button.textContent = actionLabel; button.addEventListener('click', action); panel.append(button); }
+}
+
 filter.replaceChildren(new Option('Semua status', ''), ...statuses.map(value => new Option(outcomeLabel(value), value)), new Option(FollowupActivity.activeAgain, FollowupActivity.activeAgain));
 filter.addEventListener('change', () => setStatusFilter(filter.value));
 search.addEventListener('input', () => { page = 0; render(); });
 byId('customer-sort').addEventListener('change', () => { page = 0; render(); });
-byId('clear-filters').addEventListener('click', () => {
+function resetCustomerFilters() {
   search.value = '';
   customerStatusFilter = '';
   officerFilter = '';
@@ -467,7 +537,8 @@ byId('clear-filters').addEventListener('click', () => {
   byId('payment-filter').value = 'active';
   setStatusFilter('');
   search.focus();
-});
+}
+byId('clear-filters').addEventListener('click', resetCustomerFilters);
 function jumpToCustomers() {
   const heading = byId('customer-title');
   heading.focus({preventScroll: true});
@@ -511,6 +582,9 @@ byId('import').addEventListener('change', async event => {
   const file = event.target.files[0];
   if (!file) return;
   event.target.disabled = true;
+  const importLabel = byId('import-label');
+  importLabel.textContent = 'Memeriksa file…';
+  importLabel.setAttribute('aria-busy','true');
   try {
     const fromBackup = file.name.toLowerCase().endsWith('.json');
     if (!fromBackup) {
@@ -534,6 +608,8 @@ byId('import').addEventListener('change', async event => {
   } finally {
     event.target.value = '';
     event.target.disabled = false;
+    importLabel.textContent = 'Impor Excel / cadangan';
+    importLabel.removeAttribute('aria-busy');
   }
 });
 
@@ -598,7 +674,7 @@ function openResult(id) {
   if (!customer || !actionable(customer)) return;
   editingId = id;
   byId('result-name').textContent = customer.name + ' · ID ' + customer.customerId + ' · Billing ke-' + customer.billingCycle;
-  byId('result-payment').textContent = Billing.automaticPayment(customer);
+  displayResultPayment(customer);
   const choices = statuses.map((status, index) => {
     const label = document.createElement('label');
     const radio = document.createElement('input');
@@ -606,25 +682,44 @@ function openResult(id) {
     radio.name = 'result-status';
     radio.value = status;
     radio.addEventListener('change', () => {
-      byId('result-payment').textContent = Billing.automaticPayment({...customer, status});
+      displayResultPayment({...customer, status});
     });
     radio.required = true;
     radio.checked = status === customer.status;
     label.dataset.tone = index;
-    label.append(radio, status);
+    label.append(radio, outcomeLabel(status));
     return label;
   });
-  byId('result-statuses').replaceChildren(...choices);
+  byId('result-statuses').replaceChildren(byId('result-statuses').querySelector('legend'), ...choices);
   fillOfficerPicker(byId('result-officer'), customer.officer || activeOfficer, 'Belum ditetapkan');
   byId('result-note').value = customer.note;
   byId('result-date').value = customer.reminder;
+  byId('result-error').hidden = true;
+  byId('result-form').querySelector('[type="submit"]').disabled = false;
+  resultBaseline = resultSnapshot();
   byId('result-dialog').showModal();
 }
-byId('close-result').addEventListener('click', () => byId('result-dialog').close());
+function resultSnapshot() {
+  return JSON.stringify([byId('result-form').elements['result-status'].value,
+    byId('result-officer').value,byId('result-note').value,byId('result-date').value]);
+}
+function canCloseResult() {
+  return !resultSaving && (resultSnapshot() === resultBaseline || confirm('Tutup tanpa menyimpan perubahan hasil follow-up?'));
+}
+byId('close-result').addEventListener('click', () => { if (canCloseResult()) byId('result-dialog').close(); });
+byId('result-dialog').addEventListener('cancel', event => { if (!canCloseResult()) event.preventDefault(); });
 byId('result-form').addEventListener('submit', event => {
   event.preventDefault();
+  if (!byId('result-dialog').open || resultSaving) return;
   const customer = customers.find(c => c.id === editingId);
-  if (!customer || !actionable(customer)) return;
+  const error = byId('result-error');
+  if (!customer || !actionable(customer)) {
+    error.textContent = 'Pelanggan sudah tidak aktif untuk ditindaklanjuti. Tutup formulir dan periksa detail terbaru.';
+    error.hidden = false;
+    return;
+  }
+  const submit = byId('result-form').querySelector('[type="submit"]');
+  resultSaving = true; submit.disabled = true; error.hidden = true;
   const update = {
     handlingOfficer: '',
     handlingUntil: '',
@@ -643,7 +738,13 @@ byId('result-form').addEventListener('submit', event => {
     byId('result-dialog').close();
     render();
     window.scrollTo(0, y);
+    const card = [...byId('list').querySelectorAll('[data-row-id]')].find(row => row.dataset.rowId === editingId);
+    (card?.querySelector('.edit-result:not(:disabled)') || byId('search')).focus({preventScroll:true});
+  } else {
+    error.textContent = byId('notice').textContent || 'Hasil belum tersimpan. Periksa penyimpanan browser lalu coba lagi.';
+    error.hidden = false;
   }
+  resultSaving = false; submit.disabled = false;
 });
 showView('customers');
 
@@ -831,6 +932,8 @@ byId('confirm-import').addEventListener('click', async () => {
   importing = true;
   const button = byId('confirm-import');
   button.disabled = true;
+  button.textContent = 'Menyimpan impor…';
+  button.setAttribute('aria-busy','true');
   byId('cancel-import').disabled = true;
   byId('import-complete').disabled = true;
   try {
@@ -860,6 +963,8 @@ byId('confirm-import').addEventListener('click', async () => {
     byId('import-complete').checked = false;
   } finally {
     importing = false;
+    button.textContent = 'Simpan impor';
+    button.removeAttribute('aria-busy');
     byId('cancel-import').disabled = false;
     byId('import-complete').disabled = !pendingImport;
     button.disabled = !pendingImport || !byId('import-complete').checked;
@@ -868,6 +973,7 @@ byId('confirm-import').addEventListener('click', async () => {
 
 function openDetail(id) {
   detailId = id;
+  byId('detail-content').replaceChildren();
   if (!renderDetail()) return;
   byId('customer-detail').showModal();
 }
@@ -906,10 +1012,13 @@ function renderDetail() {
       ['Sedang ditangani', Date.parse(customer.handlingUntil) > Date.now() ? customer.handlingOfficer : '—']
     ]]
   ];
+  const previousOpen = new Map([...byId('detail-content').querySelectorAll('details[data-section]')].map(section => [section.dataset.section,section.open]));
   const nodes = sections.map(([heading, fields]) => {
-    const section = document.createElement('section');
+    const section = document.createElement('details');
+    section.dataset.section = heading;
+    section.open = previousOpen.has(heading) ? previousOpen.get(heading) : heading === 'Tindak lanjut';
     section.className = 'detail-section';
-    const title = document.createElement('h4');
+    const title = document.createElement('summary');
     title.textContent = heading;
     const list = document.createElement('dl');
     for (const [label, value] of fields) {
@@ -961,10 +1070,11 @@ function renderFilterIndicator() {
   const count = filterCount();
   byId('filter-count').hidden = !count;
   byId('filter-count').textContent = count;
-  byId('filter-indicator').hidden = !count;
-  byId('filter-indicator').textContent = byId('payment-filter').value === 'cumulative'
+  const hasQuery = Boolean(search.value.trim());
+  byId('filter-indicator').hidden = !count && !hasQuery;
+  byId('filter-description').textContent = byId('payment-filter').value === 'cumulative'
     ? 'Kumulatif · semua periode' + (filter.value ? ' · ' + outcomeLabel(filter.value) : '') + (officerFilter ? ' · ' + officerFilter : ownerTab === 'mine' ? ' · ' + (activeOfficer || 'Pelanggan saya') : '')
-    : count ? count + ' filter aktif' : '';
+    : count ? count + ' filter aktif' : 'Pencarian aktif';
 }
 byId('open-filter').addEventListener('click', () => {
   byId('draft-payment').replaceChildren(...Array.from(byId('payment-filter').options).map(option => new Option(option.text,option.value)));
