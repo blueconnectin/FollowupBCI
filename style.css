@@ -967,3 +967,168 @@ button,.button,summary {touch-action:manipulation}
 }
 .bottom-nav {max-width:1164px}
 .bottom-nav button[aria-current="page"],.bottom-nav button[aria-current="page"]:hover {background:#fff}
+
+/* Final density pass — keep the premium Blue Connect hierarchy while fitting more work. */
+.view-title {margin-bottom:12px}
+#customers-view .view-title,#summary-view .view-title {margin-bottom:16px}
+.customer-toolbar {display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) auto;gap:8px;align-items:center}
+.customer-toolbar #customer-filters {margin:0;min-width:0}
+.customer-toolbar .owner-tabs {margin:0!important;min-width:0}
+.customer-toolbar .owner-tabs button {min-width:0;font-size:.85rem;padding:4px 8px;line-height:1.35}
+.customer-sort {min-width:0}
+.customer-sort select {margin:0;min-height:44px;width:100%;font-size:.8125rem;font-weight:650}
+.list-toolbar {margin:8px 0;gap:8px;flex-wrap:wrap}
+.list-toolbar .filter-indicator {margin:0;min-width:0;flex:1 1 auto}
+.filter-indicator #filter-description {font-size:.8125rem;overflow-wrap:anywhere}
+.filter-indicator #clear-filters {padding-inline:8px}
+#list {align-items:start}
+.fresh-card {padding:12px 16px;gap:6px;border-radius:16px}
+.fresh-card .customer-name {padding-block:0;min-height:44px;text-align:left;display:flex;align-items:center;font-size:inherit}
+.fresh-card .billing-info {margin:0;font-size:.75rem;line-height:1.3}
+.customer-card-head {gap:0 8px}
+.customer-card-head .customer-status-badge {font-size:.75rem;padding:4px 6px}
+.customer-card-head .customer-status-row {align-content:center;min-height:44px}
+.card-timing {display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:.8125rem;margin-top:2px}
+.fresh-card .card-timing .overdue-info {padding:4px 0;min-width:0;font-size:.8125rem;line-height:1.35}
+.fresh-card .card-timing .meta {font-size:.8125rem;line-height:1.35;padding:4px 8px;margin:0;color:#536580}
+.fresh-card .card-timing .meta[data-due="true"] {color:#80510a;font-weight:650;background:#fff1d7}
+.fresh-card .followup-facts {padding:6px 0;gap:8px;border-top:1px solid #e6ebf4;border-bottom:1px solid #e6ebf4}
+.fresh-card .followup-facts>div>span {font-size:.75rem;line-height:1.25}
+.fresh-card .followup-facts>div+div {padding-left:10px}
+.fresh-card .followup-facts .payment-chip,.fresh-card .followup-facts .status-chip {font-size:.8125rem;line-height:1.35}
+.card-contact {border:0;padding:0;gap:4px 8px;align-items:start}
+.fresh-card .address,.fresh-card .assigned {font-size:.75rem;line-height:1.35;min-width:0}
+.fresh-card .address {flex:1 1 115px}
+.fresh-card .assigned {flex:0 1 auto;max-width:55%;overflow-wrap:anywhere}
+.fresh-card .assigned span {min-width:0}
+.fresh-card .card-buttons {margin:2px 0 0;gap:8px}
+.fresh-card .card-buttons>* {min-height:44px;padding:6px;font-size:.8125rem;line-height:1.25;gap:6px;border-radius:10px}
+.fresh-card .card-buttons .ui-icon {width:18px;height:18px;flex-basis:18px}
+.fresh-card .card-secondary {margin:0}
+.fresh-card .card-secondary button {min-height:44px;font-size:.8125rem;padding:4px;line-height:1.25}
+.fresh-card .closed-message,.fresh-card .cumulative-result {font-size:.8125rem;padding:6px 8px;line-height:1.35;margin:0}
+.fresh-card .duplicate,.fresh-card .handling {padding:6px 8px;margin:0;font-size:.8125rem}
+.fresh-card .duplicate {background:#fff1d7;border-radius:8px;line-height:1.35}
+#notice {bottom:calc(84px + env(safe-area-inset-bottom));z-index:5}
+.settings-heading {margin-bottom:16px}
+.settings-card {padding:16px;border-radius:16px}
+.settings-card h3 {font-size:1.125rem;margin-bottom:10px;line-height:1.3}
+.settings-card .settings-copy,.settings-card .settings-footnote {font-size:.875rem;line-height:1.45;margin:8px 0 12px}
+.settings-card .connection-status {font-size:.875rem;padding:10px 12px;margin:0;line-height:1.35}
+.settings-card #backup {background:#fff;color:#0750eb;border:1px solid #b9cdeb;font-size:.875rem}
+.settings-card #backup:hover:enabled {background:#edf3ff;border-color:#7c9ce3}
+.settings-card .button,.settings-card button {font-size:.875rem;border-radius:10px}
+.settings-card #pair-form {display:grid;gap:8px;margin-bottom:12px}
+.settings-card #pair-form p {font-size:.8125rem}
+.settings-card #pair-form button {background:#0755ee;color:#fff;border-color:#0755ee;width:100%}
+.settings-card .settings-actions {gap:8px}
+.settings-card .settings-actions>* {min-width:0;flex:1 1 160px}
+.settings-card #settings-officers {margin:0 0 12px}
+.settings-card #settings-officers li {gap:8px;padding-block:8px;font-size:.875rem}
+.settings-card #officer-form {gap:8px}
+.sheet-head {position:sticky;top:-20px;padding:4px 0;z-index:2;background:#fff;border-bottom:1px solid #eef1f6;gap:8px;margin-bottom:12px}
+.sheet-head h2 {font-size:1.15rem;line-height:1.25;overflow-wrap:anywhere}
+.sheet-head button {min-width:44px;flex:0 0 44px;border-radius:10px}
+dialog {scroll-padding-block:64px 86px;overscroll-behavior:contain}
+#result-name,#history-name,#detail-name {overflow-wrap:anywhere}
+#result-name {font-size:.875rem;line-height:1.45;margin-bottom:8px}
+#result-statuses {grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#result-statuses legend {grid-column:1/-1}
+#result-statuses label {padding:8px 9px;gap:7px;font-size:.8125rem;line-height:1.3;overflow-wrap:anywhere}
+#result-statuses input {width:18px;height:18px}
+.automatic-payment {padding:12px 14px;gap:4px;margin:8px 0 12px;border-radius:12px}
+.automatic-payment small {line-height:1.4}
+#result-form>label,#filter-form>label {margin-block:8px}
+#result-form>label input,#result-form>label select,#result-form>label textarea {margin-top:4px}
+.dialog-submit,.filter-dialog-actions {padding:8px 0 calc(8px + env(safe-area-inset-bottom));margin-top:12px}
+#import-preview .settings-actions {display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#import-preview .settings-actions>* {width:100%;min-width:0;margin:0}
+#import-preview .import-warning {padding:12px;border-radius:12px;background:#fff1d7;color:#80510a;font-size:.875rem;line-height:1.45}
+.complete-import {font-size:.875rem;line-height:1.45;margin-bottom:12px}
+#history-dialog .sheet-head {margin-bottom:12px}
+.history-customer {border:0;background:#eef3fa;padding:12px}
+.history-entry {border:0;background:#f2f5fa;margin:10px 0;padding:10px 12px}
+.history-entry p:empty {display:none}
+.history-entry p {font-size:.875rem;margin-top:4px}
+.history-entry::after {bottom:-24px}
+#customer-detail {height:fit-content}
+.detail-section {margin:8px 0;padding-inline:12px}
+.detail-section dd {font-size:.875rem}
+.detail-section dt {font-size:.75rem}
+.detail-actions {grid-template-columns:1fr 1fr;position:sticky;bottom:-20px;background:white;padding:8px 0 calc(8px + env(safe-area-inset-bottom));border-top:1px solid #e6ebf4;gap:8px}
+.detail-actions button {margin:0;font-size:.875rem;white-space:normal}
+.history-overview {background:#edf3ff;border:0;margin:8px 0 6px}
+.history-overview-head {padding-bottom:6px}
+.history-breakdown>div {padding:6px 0}
+.history-breakdown dt {font-size:.8125rem}
+.report-explainer {padding-top:0}
+.report-explainer summary {font-size:.8125rem}
+#officer-report-dialog #officer-summary {margin-top:8px}
+.officer-report {padding:12px;border-color:#e0e7f3}
+.officer-report h3 {font-size:1rem;line-height:1.35}
+.officer-cumulative {margin:8px 0;padding:8px 10px}
+.officer-report dl {gap:6px}
+.officer-report dl>div {gap:2px 8px}
+.officer-report dl progress {height:6px}
+.officer-report dt,.officer-report dd {font-size:.8125rem}
+.officer-report .officer-outcome-action {margin:0}
+.officer-report .officer-outcome-action:disabled {min-height:0;line-height:1.4;padding:0}
+.race-panel,.queue-panel,.customer-overview {border-radius:16px}
+.customer-status-metric {min-height:88px}
+.customer-status-metric small {font-size:.75rem}
+.device-view .wrap {max-width:760px}
+.device-back {background:#ffffff16;color:white;border-color:#ffffff35;border-radius:10px;font-size:.875rem;min-height:44px;flex-shrink:0}
+.device-back:hover {background:#ffffff25;color:white;border-color:#ffffff50}
+.device-view .admin-panel {margin:0 0 20px;border:0;border-radius:16px;box-shadow:0 4px 18px #1d36530a;padding:16px}
+.device-view .admin-panel form {max-width:none;margin:0;gap:10px}
+.device-view .admin-panel form button {width:100%;justify-self:stretch}
+.device-view .admin-panel .save-result {margin:0;min-height:44px}
+.device-actions {display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.device-view #device-status {margin:10px 0;font-size:.875rem;color:#36517a}
+.device-view #device-status:empty {display:none}
+.device-view #invite {padding:12px;background:#eef3fb;border-radius:12px;margin:12px 0}
+.device-view #invite code {white-space:pre-wrap;overflow-wrap:anywhere;display:block;margin:8px 0}
+.device-view #invite-help {font-size:.875rem;line-height:1.5;margin-top:8px}
+.device-view #devices-list {padding:0;margin:8px 0 0;list-style:none}
+.device-view #devices-list li {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;border-bottom:1px solid #e6ebf4;padding:8px 0;font-size:.875rem;overflow-wrap:anywhere}
+.device-view #devices-list button {margin:0;color:#a22f2f;border-color:#e9c2c2}
+@media(max-width:960px) {
+ .customer-toolbar {grid-template-columns:minmax(0,1fr) auto}
+ .customer-toolbar #customer-filters {grid-column:1/-1}
+ .customer-toolbar .owner-tabs {width:100%}
+}
+@media(max-width:680px) {
+ .dashboard-head,.dashboard-head.settings-header {margin-bottom:14px}
+ .app-topbar {padding:12px}
+ .officer-bar {padding:6px 12px 8px}
+ #customers-view .view-title,#summary-view .view-title {margin-bottom:12px}
+ .view-title h2,.settings-heading h2 {font-size:1.65rem}
+ .customer-toolbar .owner-tabs button {font-size:.75rem;padding-inline:4px}
+ .customer-sort select {font-size:.75rem;padding-inline-start:8px}
+ .customer-toolbar .filters#customer-filters {gap:8px}
+ .customer-toolbar #customer-filters input,.customer-toolbar #open-filter {min-height:44px}
+ .list-toolbar {margin:8px 0}
+ .fresh-card {padding:12px;gap:4px}
+ .fresh-card .assigned {max-width:55%}
+ .fresh-card h3 {font-size:1.0625rem}
+ .fresh-card .card-buttons>* {font-size:.8125rem}
+ .fresh-card .card-secondary button {font-size:.8125rem}
+ .fresh-card .card-contact {flex-direction:row}
+ .fresh-card .address {width:auto;flex:1 1 98px}
+ .fresh-card .card-timing {margin-top:0}
+ .customer-status-metric {min-height:76px;padding:10px}
+ .customer-status-metric strong {font-size:1.55rem}
+ #history-dialog {height:fit-content;max-height:92dvh;margin:auto auto 0;border-radius:22px 22px 0 0}
+ #customer-detail {max-height:92dvh}
+ dialog {padding:16px;scroll-padding-top:64px}
+ .sheet-head {top:-16px}
+ .dialog-submit,.filter-dialog-actions,.detail-actions {bottom:-16px}
+}
+@media(max-width:360px) {
+ .fresh-card .followup-facts {gap:6px}
+ .fresh-card .card-buttons>* {padding-inline:5px}
+ .customer-toolbar {gap:6px}
+ .customer-toolbar .owner-tabs button {font-size:.72rem;padding-inline:2px}
+ .customer-sort select {padding-inline-start:6px}
+ .device-actions {grid-template-columns:1fr}
+}

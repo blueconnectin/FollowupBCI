@@ -19,7 +19,7 @@ const records=[
 ];
 const types={'.html':'text/html','.css':'text/css','.js':'text/javascript','.svg':'image/svg+xml','.png':'image/png','.webmanifest':'application/manifest+json'};
 (async()=>{const browser=await chromium.launch({headless:true,...(process.env.FOLLOWUP_CHROME?{executablePath:process.env.FOLLOWUP_CHROME}:{})});try{
- for(const width of [360,390,768,1440]){
+ for(const width of [360,390,768,1024,1440]){
   const page=await browser.newPage({viewport:{width,height:950}}),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   await page.addInitScript(records=>localStorage.setItem('starlite-follow-up-v1',JSON.stringify({version:1,customers:records,officers:['Petugas Uji A','Petugas Uji B'],activeOfficer:'Petugas Uji A'})),records);
@@ -35,8 +35,12 @@ const types={'.html':'text/html','.css':'text/css','.js':'text/javascript','.svg
   await page.goto(base);await page.locator('.customer-name').first().waitFor();
   assert.equal(await page.locator('.customer-name').first().innerText(),'Pelanggan Uji 2');
   const check=async()=>assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+2),false,'Overflow '+width);
-  const capture=async name=>{if(process.env.FOLLOWUP_UI_DIR&&[390,1440].includes(width)){fs.mkdirSync(process.env.FOLLOWUP_UI_DIR,{recursive:true});await page.screenshot({path:path.join(process.env.FOLLOWUP_UI_DIR,width+'-'+name+'.png'),animations:'disabled'});}};
+  const capture=async name=>{if(process.env.FOLLOWUP_UI_DIR&&[390,768,1440].includes(width)){fs.mkdirSync(process.env.FOLLOWUP_UI_DIR,{recursive:true});await page.screenshot({path:path.join(process.env.FOLLOWUP_UI_DIR,width+'-'+name+'.png'),animations:'disabled'});}};
   await check();await capture('customers');
+  assert(await page.locator('.wa[aria-disabled="true"]').count());
+  assert(!await page.locator('.wa[aria-disabled="true"]').first().getAttribute('href'));
+  assert.equal(await page.locator('.wa[aria-disabled="true"]').first().innerText(),'Periksa nomor');
+  await page.locator('#open-filter').click(); await check(); await page.locator('#close-filter').click();
   for(const control of await page.locator('.fresh-card').first().locator('.customer-name,.card-secondary button,.edit-result').all()){
    assert((await control.boundingBox()).height>=44,'Touch target '+width);
   }
@@ -120,6 +124,9 @@ const types={'.html':'text/html','.css':'text/css','.js':'text/javascript','.svg
   const download=page.waitForEvent('download');await page.locator('#export-activity').click();assert.match((await download).suggestedFilename(),/^aktivitas-followup-day-/);
   await page.locator('[data-work-stat="due"]').click();assert.equal(await page.locator('.customer-name').count(),2);
   await page.locator('[data-view="settings"]').click();await page.locator('#settings-view').waitFor();await check();await capture('settings');
+  assert(await page.locator('#backup').isVisible());
+  const backupColor=await page.locator('#backup').evaluate(el=>getComputedStyle(el).color);
+  assert.notEqual(backupColor,'rgb(255, 255, 255)','Backup label must remain visible on white');
   // Exercise the complete-list safeguard and prevent stale local imports; no real server calls.
   await page.evaluate(async row=>{const {customerId,billingCycle,name,phone,area,address,customerStatus,internetStart,internetEnd,isolationDate,isolationDays,billingType}=row;await previewDailyImport([{customerId,billingCycle,name,phone,area,address,customerStatus,internetStart,internetEnd,isolationDate,isolationDays,billingType}],'simulasi.xlsx');},records[0]);
   assert(await page.locator('#confirm-import').isDisabled());await page.locator('#import-complete').check();assert(await page.locator('#confirm-import').isEnabled());await page.locator('#cancel-import').click();
