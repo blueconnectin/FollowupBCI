@@ -303,6 +303,7 @@ function updateCardMeta(card, customer) {
 
   meta.textContent = parts.join(' · ');
   meta.hidden = !parts.length;
+  card.querySelector('.card-timing').hidden = meta.hidden && card.querySelector('.overdue-info').hidden;
 }
 
 function makeCard(customer, phoneCounts) {
@@ -371,7 +372,8 @@ function makeCard(customer, phoneCounts) {
     ].filter(Boolean).join('\n\n');
     chat.href = 'https://wa.me/' + phone + '?text=' + encodeURIComponent(message);
   } else {
-    chat.querySelector('span').textContent = actionable(customer) ? 'Nomor perlu diperiksa' : 'Tindak lanjut ditutup';
+    chat.querySelector('span').textContent = actionable(customer) ? 'Periksa nomor' : 'Tindak lanjut ditutup';
+    chat.setAttribute('aria-label', actionable(customer) ? 'Nomor perlu diperiksa sebelum membuka WhatsApp' : 'Tindak lanjut ditutup');
     chat.removeAttribute('target');
     chat.setAttribute('aria-disabled','true');
   }
@@ -760,8 +762,8 @@ function openHistory(id) {
   historyId = id;
   byId('history-new').disabled = !actionable(customer);
   byId('history-name').textContent = customer.name;
-  byId('history-phone').textContent = customer.phone + (customer.customerId ? ' · ID ' + customer.customerId + ' · Billing ke-' + customer.billingCycle + ' · ' + customer.paymentStatus : ' · Arsip pemasangan');
-  byId('history-current').textContent = customer.status;
+  byId('history-phone').textContent = [customer.phone, customer.customerId ? 'ID ' + customer.customerId : 'Arsip pemasangan', customer.customerId ? 'Billing ke-' + customer.billingCycle : '', customer.customerId ? customer.paymentStatus : ''].filter(Boolean).join(' · ');
+  byId('history-current').textContent = outcomeLabel(customer.status);
   byId('history-current').dataset.tone = statuses.indexOf(customer.status);
   const entries = readHistory(customer).slice().sort((a,b) => b.at.localeCompare(a.at));
   const nodes = entries.map(entry => {
@@ -772,7 +774,7 @@ function openHistory(id) {
     const officer = document.createElement('p');
     officer.textContent = entry.officer || 'Petugas belum dicatat';
     const status = document.createElement('p');
-    status.textContent = entry.status + (entry.paymentStatus ? ' · ' + entry.paymentStatus : '');
+    status.textContent = outcomeLabel(entry.status) + (entry.paymentStatus ? ' · ' + entry.paymentStatus : '');
     status.className = 'status-chip';
     status.dataset.tone = statuses.indexOf(entry.status);
     const note = document.createElement('p');
@@ -1004,7 +1006,7 @@ function renderDetail() {
       ['Alasan penutupan', customer.closeReason]
     ]],
     ['Tindak lanjut', [
-      ['Hasil follow-up', customer.status],
+      ['Hasil follow-up', outcomeLabel(customer.status)],
       ['Petugas', customer.officer],
       ['Catatan terakhir', customer.note],
       ['Jadwal berikutnya', customer.reminder],

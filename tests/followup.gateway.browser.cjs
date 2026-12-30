@@ -30,7 +30,8 @@ const fixture={version:1,officers:['Petugas Gateway'],activeOfficer:'Petugas Gat
  assert.equal(redirect.status,307);assert.equal(redirect.headers.get('location'),origin+'/followup/');
  const browser=await chromium.launch({headless:true,...(process.env.FOLLOWUP_CHROME?{executablePath:process.env.FOLLOWUP_CHROME}:{})});
  try{
-  const page=await browser.newPage({viewport:{width:390,height:950}}),errors=[];
+  for(const width of [390,768,1024]){
+  const page=await browser.newPage({viewport:{width,height:950}}),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   await page.addInitScript(f=>localStorage.setItem('bci-mobile-followup-v1',JSON.stringify(f)),fixture);
   await page.route('**/*',async route=>{
@@ -42,8 +43,8 @@ const fixture={version:1,officers:['Petugas Gateway'],activeOfficer:'Petugas Gat
   });
   await page.goto(origin+'/followup/');await page.locator('.customer-name').first().waitFor();
   assert.equal(await page.locator('.customer-name').first().innerText(),'Tagihan Gateway');
-  assert.equal(await page.locator('link[href="style.css?v=29"]').count(),1);
-  assert.equal(await page.locator('script[src="app.js?v=39"]').count(),1);
+  assert.equal(await page.locator('link[href="style.css?v=30"]').count(),1);
+  assert.equal(await page.locator('script[src="app.js?v=40"]').count(),1);
   await page.locator('[data-view="summary"]').click();
   assert.equal(await page.locator('#summary-total .tile strong').innerText(),'1');
   assert.equal(await page.locator('#summary .tile[data-filter="Aktif Kembali"] strong').innerText(),'1');
@@ -56,7 +57,12 @@ const fixture={version:1,officers:['Petugas Gateway'],activeOfficer:'Petugas Gat
   assert.deepEqual(errors,[]);
   if(process.env.FOLLOWUP_UI_DIR){
    fs.mkdirSync(process.env.FOLLOWUP_UI_DIR,{recursive:true});
-   await page.locator('[data-view="summary"]').click();await page.screenshot({path:path.join(process.env.FOLLOWUP_UI_DIR,'390-portal-summary.png'),animations:'disabled'});
+   await page.locator('[data-view="summary"]').click();await page.screenshot({path:path.join(process.env.FOLLOWUP_UI_DIR,width+'-portal-summary.png'),animations:'disabled'});
+  }
+  await page.locator('[data-view="settings"]').click();await page.locator('a[href="perangkat.html"]').click();await page.locator('#device-form').waitFor();
+  assert.equal(await page.locator('link[href="style.css?v=30"]').count(),1);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+2),false);
+  assert.deepEqual(errors,[]);await page.close();
   }
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -4,24 +4,25 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<title>Kelola perangkat · Follow-up Starlite</title>
-<link rel="stylesheet" href="style.css?v=16">
+<meta name="theme-color" content="#142e59">
+<link rel="icon" type="image/svg+xml" href="assets/bci-logo.svg">
+<title>Kelola perangkat · Follow-up Pembayaran</title>
+<link rel="stylesheet" href="style.css?v=30">
 <script defer src="sync-config.js?v=1"></script>
-<script defer src="sync.js?v=3"></script>
+<script defer src="sync.js?v=12"></script>
 <script defer src="perangkat.js?v=2"></script>
 </head>
-<body>
-<header><div class="wrap brand"><span class="mark" aria-hidden="true">✦</span> Blue Connect Indonesia</div></header>
+<body class="device-view">
 <main class="wrap">
-<section class="workspace admin-panel">
-<a class="admin-link" href="./">Kembali ke aplikasi</a>
-<h1>Kelola perangkat</h1>
+<header class="dashboard-head settings-header"><div class="app-topbar"><div class="app-identity"><img class="app-logo" src="assets/bci-logo.svg" width="46" height="46" alt="Logo BCI"><div class="app-heading"><h1>Blue Connect</h1><p class="company-name">Follow-up Pembayaran</p></div></div><a class="button device-back" href="./">‹ Kembali</a></div></header>
+<div class="view-title"><h2>Kelola perangkat</h2><p>Atur akses tim dan kode perangkat.</p></div>
+<section class="workspace admin-panel" aria-label="Akses perangkat">
 <form id="device-form" method="post">
 <label>Kunci pengelola<input id="admin-key" type="password" autocomplete="off" required></label>
 <button id="load-devices" type="button">Lihat perangkat</button>
 <label>Nama perangkat<input id="device-label" maxlength="80" placeholder="Contoh HP Siti" required></label>
-<button type="submit" value="team">Buat tautan tim</button>
-<button type="submit" value="device">Buat kode perangkat</button>
+<div class="device-actions"><button type="submit" value="team" class="save-result">Buat tautan tim</button>
+<button type="submit" value="device">Buat kode perangkat</button></div>
 </form>
 <p id="device-status" role="status"></p>
 <div id="invite" hidden>
