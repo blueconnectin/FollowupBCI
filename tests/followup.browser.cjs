@@ -14,7 +14,8 @@ const records=[
  row('6','Pelanggan Uji 6',{customerStatus:'PERANGKAT SUDAH DIAMBIL'}),
  row('7','Pelanggan Uji 7',{isolationDays:'25',officer:'Petugas Uji B'}),
  row('8','Pelanggan Uji 8',{paymentStatus:'Sudah bayar',officer:''}),
- row('9','Siklus lama Uji 9',{customerId:'SIM-1',billingCycle:'0',history:JSON.stringify([{id:'event-old-cycle',at:old,officer:'Petugas Uji B',status:'Tidak ada respon/Jawaban'}])})
+ row('9','Siklus lama Uji 9',{customerId:'SIM-1',billingCycle:'0',status:'Tidak ada respon/Jawaban',history:JSON.stringify([{id:'event-old-cycle',at:old,officer:'Petugas Uji B',status:'Tidak ada respon/Jawaban'}])}),
+ row('10','Siklus lama Uji 10',{customerId:'SIM-7',billingCycle:'0',status:'Sudah bayar',paymentStatus:'Menunggu verifikasi',history:JSON.stringify([{id:'event-old-reported',at:old,officer:'Petugas Uji B',status:'Sudah bayar'}])})
 ];
 const types={'.html':'text/html','.css':'text/css','.js':'text/javascript','.svg':'image/svg+xml','.png':'image/png','.webmanifest':'application/manifest+json'};
 (async()=>{const browser=await chromium.launch({headless:true,...(process.env.FOLLOWUP_CHROME?{executablePath:process.env.FOLLOWUP_CHROME}:{})});try{
@@ -40,33 +41,60 @@ const types={'.html':'text/html','.css':'text/css','.js':'text/javascript','.svg
   await page.locator('[data-view="summary"]').click();await page.locator('#summary-view').waitFor();
   assert.equal(await page.locator('#stat-due').innerText(),'2');assert.equal(await page.locator('#stat-verify').innerText(),'1');
   await page.locator('#race-period').selectOption('day');assert.equal(await page.locator('#activity-total').innerText(),'2');
-  assert.equal(await page.locator('#summary .tile[data-filter=""] strong').innerText(),'4');
-  assert.equal(await page.locator('#summary .tile[data-filter="Belum di follow up"] strong').innerText(),'2');
+  assert.equal(await page.locator('#summary .tile[data-filter=""] strong').innerText(),'5');
+  assert.equal(await page.locator('#summary .tile[data-filter="Aktif Kembali"] strong').innerText(),'1');
+  assert.equal(await page.locator('#summary .tile[data-filter="Sudah bayar"] strong').innerText(),'1');
+  assert.equal(await page.locator('#summary .tile[data-filter="Belum di follow up"]').count(),0);
+  const totals=await page.locator('#summary .tile:not([data-filter=""]) strong').allTextContents();
+  assert.equal(totals.reduce((sum,v)=>sum+Number(v),0),5);
+  await page.locator('#race-period').selectOption('all');
+  assert.equal(await page.locator('#activity-total').innerText(),'5');
+  await page.locator('#race-period').selectOption('day');
   assert.equal(await page.locator('#stat-followup').innerText(),'2');
   assert.equal(await page.locator('#customer-total-active').innerText(),'2');
   assert.equal(await page.locator('#customer-overview-count').innerText(),'8 pelanggan · 4 tagihan aktif');
-  assert.equal(await page.locator('#progress-percent').innerText(),'50%');
+  assert.equal(await page.locator('#progress-percent').innerText(),'20%');
   await check();await capture('summary');
   await page.locator('#open-officer-summary').click();
-  assert.equal(await page.locator('#officer-history-total').innerText(),'4');
-  assert.equal(await page.locator('#officer-history-current').innerText(),'2');
-  assert.equal(await page.locator('#officer-history-confirmed').innerText(),'1');
-  assert.equal(await page.locator('#officer-history-earlier').innerText(),'1');
+  assert.equal(await page.locator('#officer-history-total').innerText(),'5');
+  assert.equal(await page.locator('#officer-history-outcomes [data-tone="active-again"] dd').innerText(),'1');
+  const teamCounts=await page.locator('#officer-history-outcomes dd').allTextContents();
+  assert.equal(teamCounts.reduce((sum,v)=>sum+Number(v),0),5);
   const totalA=page.locator('.officer-report').filter({has:page.getByRole('heading',{name:'Petugas Uji A',exact:true})}).locator('.officer-cumulative-count');
   const totalB=page.locator('.officer-report').filter({has:page.getByRole('heading',{name:'Petugas Uji B',exact:true})}).locator('.officer-cumulative-count');
-  assert.equal(await totalA.innerText(),'2');assert.equal(await totalB.innerText(),'3');
+  assert.equal(await totalA.innerText(),'2');assert.equal(await totalB.innerText(),'4');
+  const cardA=page.locator('.officer-report').filter({has:page.getByRole('heading',{name:'Petugas Uji A',exact:true})});
+  const cardB=page.locator('.officer-report').filter({has:page.getByRole('heading',{name:'Petugas Uji B',exact:true})});
+  assert.equal(await cardA.locator('[data-outcome="Aktif Kembali"] dd').innerText(),'1 · 50%');
+  assert.equal(await cardB.locator('[data-outcome="Sudah bayar"] dd').innerText(),'1 · 25%');
+  for(const [card,expected] of [[cardA,2],[cardB,4]]) {
+   const values=await card.locator('[data-outcome] dd').allTextContents();
+   assert.equal(values.reduce((sum,v)=>sum+parseInt(v,10),0),expected);
+  }
   await check();await capture('cumulative-summary');
-  const totals=await page.locator('#officer-summary .assigned-total dd').allTextContents();
-  assert.equal(totals.reduce((sum,v)=>sum+parseInt(v,10),0),4);
-  assert((await page.locator('#officer-summary .report-help').allTextContents()).some(v=>v.includes('1 pelanggan')));
-  await page.locator('#close-officer-summary').click();
+  await cardA.locator('[data-outcome="Aktif Kembali"] button').click();
+  assert.equal(await page.locator('#officer-report-dialog').evaluate(el=>el.open),false);
+  assert.equal(await page.locator('.customer-name').count(),1);
+  assert.equal(await page.locator('.customer-name').innerText(),'Pelanggan Uji 4');
+  assert.match(await page.locator('#filter-indicator').innerText(),/Aktif Kembali.*Petugas Uji A/);
   // A stale search cannot narrow a summary drill-down.
   await page.locator('[data-view="customers"]').click();
   await page.locator('#search').fill('tidak cocok');
   assert.equal(await page.locator('.customer-name').count(),0);
   await page.locator('[data-view="summary"]').click();
-  await page.locator('#summary .tile[data-filter="Belum di follow up"]').click();
-  assert.equal(await page.locator('.customer-name').count(),2);
+  await page.locator('#summary .tile[data-filter="Sudah bayar"]').click();
+  assert.equal(await page.locator('.customer-name').count(),1);
+  assert.equal(await page.locator('.customer-name').innerText(),'Siklus lama Uji 10');
+  assert.equal(await page.locator('.cumulative-result').innerText(),'Hasil kumulatif: Sudah bayar (laporan)');
+  await page.locator('[data-view="summary"]').click();
+  await page.locator('#summary .tile[data-filter="Aktif Kembali"]').click();
+  assert.equal(await page.locator('.customer-name').count(),1);
+  assert.equal(await page.locator('.customer-name').innerText(),'Pelanggan Uji 4');
+  assert.equal(await page.locator('.cumulative-result').innerText(),'Hasil kumulatif: Aktif Kembali');
+  await page.locator('[data-view="summary"]').click();
+  await page.locator('#summary .tile[data-filter=""]').click();
+  assert.equal(await page.locator('.customer-name').count(),5);
+  assert.equal(await page.locator('#count').innerText(),'5 pelanggan unik');
   await page.locator('[data-view="summary"]').click();
   await page.locator('[data-customer-summary="AKTIF KEMBALI"]').click();
   assert.equal(await page.locator('.customer-name').count(),2);
