@@ -29,6 +29,7 @@ let storageAvailable = true;
 let noticeTimer;
 let indexedCustomers = null;
 let latestBillingIndex = new Map();
+let cumulativeResultsByRow = new Map();
 
 function notify(message) {
   const notice = byId('notice');
@@ -177,51 +178,59 @@ function setStatusFilter(value) {
   render();
 }
 
-function renderSummary(snapshot) {
-  const counts = snapshot.outcomes;
-  for (const status of counts.keys()) {
+function outcomeLabel(status) {
+  return status === 'Sudah bayar' ? 'Sudah bayar (laporan)' : status;
+}
+function outcomeTone(status) {
+  return status === FollowupActivity.activeAgain ? 'active-again' : String(statuses.indexOf(status));
+}
+function openHistoricalCustomers(status, name = '') {
+  search.value = '';
+  workTab = 'all';
+  ownerTab = 'all';
+  officerFilter = name;
+  customerStatusFilter = '';
+  byId('payment-filter').value = 'cumulative';
+  if (byId('officer-report-dialog').open) byId('officer-report-dialog').close();
+  showView('customers');
+  setStatusFilter(status);
+  jumpToCustomers();
+}
+function renderSummary(snapshot, historical) {
+  const counts = historical.outcomes;
+  for (const status of snapshot.outcomes.keys()) {
     if (status && !Array.from(filter.options).some(option => option.value === status)) filter.add(new Option(status,status));
   }
-  renderRace();
-  if (byId('officer-report-dialog').open) renderOfficerSummary();
-  const total = snapshot.active.length;
-  const followedUp = snapshot.followedUp;
-  const percent = total ? Math.round(followedUp / total * 100) : 0;
+  renderRace(historical);
+  if (byId('officer-report-dialog').open) renderOfficerSummary(historical);
+  const total = historical.total;
+  const confirmed = counts.get(FollowupActivity.activeAgain);
+  const percent = total ? Math.round(confirmed / total * 100) : 0;
   byId('progress').value = percent;
   byId('progress-percent').textContent = percent + '%';
   byId('progress-detail').textContent = total
-    ? followedUp + ' dari ' + total + ' pelanggan sudah ditindaklanjuti'
-    : 'Tidak ada tagihan aktif.';
+    ? confirmed + ' dari ' + total + ' pelanggan yang ditindaklanjuti'
+    : 'Belum ada riwayat follow-up.';
 
   const summary = byId('summary');
   const previousFocus = summary.contains(document.activeElement)
     ? document.activeElement.dataset.filter : undefined;
-  const tiles = ['', ...counts.keys()].map((status, index) => {
+  const tiles = ['', ...counts.keys()].map(status => {
     const tile = document.createElement('button');
     tile.className = 'tile';
-    tile.dataset.tone = index - 1;
+    tile.dataset.tone = status ? outcomeTone(status) : '-1';
     tile.dataset.filter = status;
-    tile.setAttribute('aria-pressed', String(filter.value === status));
+    tile.setAttribute('aria-pressed', String(byId('payment-filter').value === 'cumulative' && filter.value === status));
     const count = document.createElement('strong');
     count.textContent = status ? counts.get(status) || 0 : total;
     const label = document.createElement('span');
-    label.textContent = status === 'Sudah bayar' ? 'Sudah bayar (laporan)' : status || 'Total tagihan aktif';
+    label.textContent = outcomeLabel(status) || 'Total sudah ditindaklanjuti';
     tile.append(label, count);
     const share = document.createElement('span');
     share.className = 'outcome-share';
     share.textContent = total ? Math.round(Number(count.textContent) / total * 100) + '% dari total' : '0 pelanggan';
     tile.append(share);
-    tile.addEventListener('click', () => {
-      search.value = '';
-      workTab = 'all';
-      ownerTab = 'all';
-      officerFilter = '';
-      customerStatusFilter = '';
-      byId('payment-filter').value = 'active';
-      showView('customers');
-      setStatusFilter(status);
-      jumpToCustomers();
-    });
+    tile.addEventListener('click', () => openHistoricalCustomers(status));
     return tile;
   });
   summary.replaceChildren(...tiles);
@@ -284,6 +293,16 @@ function makeCard(customer, phoneCounts) {
   card.querySelector('.customer-name').addEventListener('click', () => openDetail(customer.id));
   card.querySelector('.view-detail').addEventListener('click', () => openDetail(customer.id));
   updateStatusChip(card, customer.status);
+  if (byId('payment-filter').value === 'cumulative') {
+    const result = cumulativeResultsByRow.get(customer.id);
+    if (result) {
+      const historyResult = document.createElement('p');
+      historyResult.className = 'cumulative-result';
+      historyResult.dataset.tone = outcomeTone(result.status);
+      historyResult.textContent = 'Hasil kumulatif: ' + outcomeLabel(result.status);
+      card.querySelector('.followup-facts').before(historyResult);
+    }
+  }
   const displayStatus = customerDisplayStatus(customer);
   const statusRow = card.querySelector('.customer-status-row');
   statusRow.dataset.customerTone = displayStatus.tone;
@@ -380,19 +399,28 @@ function render() {
     if (phone) phoneCounts.set(phone, (phoneCounts.get(phone) || 0) + 1);
   }
   const snapshot = FollowupActivity.summarizeBilling(customers);
-  const queue = FollowupActivity.workQueue(customers, new Date(), snapshot);
+  const now = new Date();
+  const historical = FollowupActivity.historicalSummary(customers, collectOfficers(officers, customers), now, snapshot);
+  const cumulativeScope = byId('payment-filter').value === 'cumulative';
+  const selectedActor = ownerTab === 'mine' ? activeOfficer : officerFilter;
+  const historicalResults = selectedActor ? historical.officerDetails.get(selectedActor)?.results : historical.results;
+  cumulativeResultsByRow = cumulativeScope
+    ? new Map([...(historicalResults || new Map()).values()].map(result => [result.row.id,result]))
+    : new Map();
+  const queue = FollowupActivity.workQueue(customers, now, snapshot);
   byId('stat-followup').textContent = queue.pending;
   byId('stat-due').textContent = queue.due;
   byId('stat-overdue').textContent = queue.overdue + ' terlewat';
   byId('stat-verify').textContent = queue.verify;
   let visible = customers.filter(c => matchesPayment(c) && matchesExtraFilters(c) &&
-    (ownerTab !== 'mine' || Boolean(activeOfficer && c.officer === activeOfficer)) && matchesWork(c) && (!selected || c.status === selected) &&
+    (ownerTab !== 'mine' || Boolean(activeOfficer && (cumulativeScope || c.officer === activeOfficer))) && matchesWork(c) &&
+    (!selected || (cumulativeScope ? cumulativeResultsByRow.get(c.id)?.status === selected : c.status === selected)) &&
     [c.name, c.phone, c.customerId || '', c.address ?? '', c.area, normalizePhone(c.phone)].some(value => value.toLowerCase().includes(query))
   );
   if (byId('customer-sort').value === 'priority') visible = FollowupActivity.prioritize(visible, customers);
   renderFilterIndicator();
   byId('address-hint').hidden = true;
-  renderSummary(snapshot);
+  renderSummary(snapshot,historical);
   const latestCustomers = snapshot.latest;
   byId('customer-overview-count').textContent = latestCustomers.length.toLocaleString('id-ID') + ' pelanggan · ' + snapshot.active.length.toLocaleString('id-ID') + ' tagihan aktif';
   for (const [key, status] of [['isolir','ISOLIR'],['dismantle','PERANGKAT SIAP DIAMBIL'],['active','AKTIF KEMBALI'],['collected','PERANGKAT SUDAH DIAMBIL'],['fasum','FASUM']]) {
@@ -404,7 +432,7 @@ function render() {
   document.querySelectorAll('[data-owner]').forEach(button => button.setAttribute('aria-pressed', button.dataset.owner === ownerTab));
   const pages = Math.max(1, Math.ceil(visible.length / pageSize));
   page = Math.min(page, pages - 1);
-  byId('count').textContent = visible.length + ' siklus tagihan';
+  byId('count').textContent = visible.length + (cumulativeScope ? ' pelanggan unik' : ' siklus tagihan');
   byId('clear-filters').hidden = !selected && !search.value && workTab === 'all' && ownerTab === 'all' && byId('payment-filter').value === 'active' && !customerStatusFilter && !officerFilter;
   const list = byId('list');
   list.replaceChildren(...visible.slice(page * pageSize, (page + 1) * pageSize).map(c => makeCard(c, phoneCounts)));
@@ -426,7 +454,7 @@ function render() {
   byId('next').disabled = page + 1 === pages;
 }
 
-filter.replaceChildren(new Option('Semua status', ''), ...statuses.map(value => new Option(value, value)));
+filter.replaceChildren(new Option('Semua status', ''), ...statuses.map(value => new Option(outcomeLabel(value), value)), new Option(FollowupActivity.activeAgain, FollowupActivity.activeAgain));
 filter.addEventListener('change', () => setStatusFilter(filter.value));
 search.addEventListener('input', () => { page = 0; render(); });
 byId('customer-sort').addEventListener('change', () => { page = 0; render(); });
@@ -689,79 +717,57 @@ document.querySelectorAll('[data-work-stat]').forEach(button => button.addEventL
   jumpToCustomers();
 }));
 
-function renderOfficerSummary() {
-  const snapshot = FollowupActivity.summarizeBilling(customers);
-  const names = collectOfficers(officers, customers);
-  const historical = FollowupActivity.historicalSummary(customers, names, new Date(), snapshot);
-  const creditByOfficer = new Map(historical.ranking.map(item => [item.name,item.count]));
-  // Former or reassigned officers with recorded work must remain visible in the cumulative report.
-  for (const name of creditByOfficer.keys()) if (!names.includes(name)) names.push(name);
-  if (snapshot.eligible.some(customer => !customer.officer)) names.push('');
+function renderOfficerSummary(historical = FollowupActivity.historicalSummary(customers, collectOfficers(officers, customers))) {
   byId('officer-history-total').textContent = historical.total.toLocaleString('id-ID');
-  byId('officer-history-current').textContent = historical.current.toLocaleString('id-ID');
-  byId('officer-history-confirmed').textContent = historical.confirmed.toLocaleString('id-ID');
-  byId('officer-history-earlier').textContent = historical.earlier.toLocaleString('id-ID');
-  const cards = names.map(name => {
-    const assigned = snapshot.active.filter(customer => (customer.officer || '') === name);
-    const confirmed = snapshot.paid.filter(customer => (customer.officer || '') === name).length;
-    const counts = statuses.map(status => assigned.filter(customer => customer.status === status).length);
-    const followedUp = assigned.length - counts[0];
-    const percent = assigned.length ? Math.round(followedUp / assigned.length * 100) : 0;
+  byId('officer-history-outcomes').replaceChildren(...[...historical.outcomes].map(([status,value]) => {
+    const group = document.createElement('div');
+    const term = document.createElement('dt');
+    term.textContent = outcomeLabel(status);
+    const amount = document.createElement('dd');
+    amount.textContent = value.toLocaleString('id-ID');
+    group.dataset.tone = outcomeTone(status);
+    group.append(term, amount);
+    return group;
+  }));
+  const cards = historical.ranking.map(({name,count}) => {
+    const outcomes = historical.officerDetails.get(name).counts;
     const card = document.createElement('article');
     card.className = 'officer-report';
     const title = document.createElement('h3');
-    title.textContent = name || 'Belum ditetapkan';
+    title.textContent = name;
     const cumulative = document.createElement('div');
     cumulative.className = 'officer-cumulative';
     const cumLabel = document.createElement('span');
     cumLabel.textContent = 'Follow-up semua periode';
     const cumTotal = document.createElement('strong');
     cumTotal.className = 'officer-cumulative-count';
-    cumTotal.textContent = (creditByOfficer.get(name) || 0).toLocaleString('id-ID');
+    cumTotal.textContent = count.toLocaleString('id-ID');
     cumulative.append(cumLabel, cumTotal);
-    const caption = document.createElement('p');
-    caption.textContent = 'Tagihan aktif: ' + followedUp + ' dari ' + assigned.length + ' ditindaklanjuti · ' + percent + '%';
-    const progress = document.createElement('progress');
-    progress.max = 100;
-    progress.value = percent;
-    progress.setAttribute('aria-label', 'Progres ' + (name || 'belum ditetapkan'));
     const metrics = document.createElement('dl');
-    const values = [
-      ['Tagihan aktif', assigned.length],
-      ['Sudah ditindaklanjuti', followedUp],
-      ['Belum di follow up', counts[0]],
-      ['Tidak ada respon/Jawaban', counts[1]],
-      ['Bersedia lanjut', counts[2]],
-      ['Tidak bersedia', counts[3]],
-      ['Masih mikir-mikir', counts[4]],
-      ['Sudah bayar (laporan)', counts[5]],
-      ...Array.from(snapshot.outcomes.keys()).filter(status => !statuses.includes(status)).map(status => [status, assigned.filter(c => c.status === status).length])
-    ];
-    for (const [index, [label, value]] of values.entries()) {
+    for (const [status,value] of outcomes) {
       const group = document.createElement('div');
+      group.dataset.tone = outcomeTone(status);
+      group.dataset.outcome = status;
       const term = document.createElement('dt');
-      term.textContent = label;
+      const drillDown = document.createElement('button');
+      drillDown.type = 'button';
+      drillDown.className = 'officer-outcome-action';
+      drillDown.textContent = outcomeLabel(status);
+      drillDown.setAttribute('aria-label', outcomeLabel(status) + ' — ' + name + ', lihat pelanggan');
+      drillDown.disabled = !value;
+      drillDown.addEventListener('click', () => openHistoricalCustomers(status, name));
+      term.append(drillDown);
       const amount = document.createElement('dd');
-      const ratio = assigned.length ? value / assigned.length * 100 : 0;
-      amount.textContent = value + ' · ' + Math.round(ratio) + '%';
+      const ratio = count ? Math.round(value / count * 100) : 0;
+      amount.textContent = value.toLocaleString('id-ID') + ' · ' + ratio + '%';
       const bar = document.createElement('progress');
-      bar.max = assigned.length || 1;
+      bar.max = count || 1;
       bar.value = value;
-      bar.setAttribute('aria-label', label + ' — ' + (name || 'Belum ditetapkan'));
-      group.dataset.tone = index < 2 ? '-1' : String(index - 2);
-      if (index === 0) {
-        amount.textContent = value + ' pelanggan';
-        group.className = 'assigned-total';
-        group.append(term, amount);
-      } else {
-        group.append(term, amount, bar);
-      }
+      bar.setAttribute('aria-label', outcomeLabel(status) + ' — ' + name);
+      group.append(term, amount, bar);
       metrics.append(group);
     }
-    const paid = document.createElement('p');
-    paid.className = 'report-help';
-    paid.textContent = 'Sudah bayar terverifikasi: ' + confirmed.toLocaleString('id-ID') + ' pelanggan';
-    card.append(title, cumulative, caption, progress, metrics, paid);
+    card.append(title, cumulative, metrics);
     return card;
   });
   byId('officer-summary').replaceChildren(...cards);
@@ -781,6 +787,7 @@ function matchesPayment(customer) {
   const scope = byId('payment-filter').value;
   if (scope === 'legacy') return !customer.customerId;
   if (scope === 'history') return Boolean(customer.customerId);
+  if (scope === 'cumulative') return cumulativeResultsByRow.has(customer.id);
   if (!customer.customerId || !(billingIndex().get(customer.customerId)?.id === customer.id)) return false;
   if (scope === 'fasum') return Billing.isFasum(customer);
   if (scope === 'excluded') return customer.customerStatus === 'PERANGKAT SUDAH DIAMBIL';
@@ -942,7 +949,7 @@ function customerDisplayStatus(customer) {
 }
 
 function matchesExtraFilters(customer) {
-  if (officerFilter && customer.officer !== officerFilter) return false;
+  if (byId('payment-filter').value !== 'cumulative' && officerFilter && customer.officer !== officerFilter) return false;
   if (customerStatusFilter === 'FASUM') return Billing.isFasum(customer);
   return !customerStatusFilter || Billing.customerStatus(customer) === customerStatusFilter;
 }
@@ -955,23 +962,35 @@ function renderFilterIndicator() {
   byId('filter-count').hidden = !count;
   byId('filter-count').textContent = count;
   byId('filter-indicator').hidden = !count;
-  byId('filter-indicator').textContent = count ? count + ' filter aktif' : '';
+  byId('filter-indicator').textContent = byId('payment-filter').value === 'cumulative'
+    ? 'Kumulatif · semua periode' + (filter.value ? ' · ' + outcomeLabel(filter.value) : '') + (officerFilter ? ' · ' + officerFilter : ownerTab === 'mine' ? ' · ' + (activeOfficer || 'Pelanggan saya') : '')
+    : count ? count + ' filter aktif' : '';
 }
 byId('open-filter').addEventListener('click', () => {
   byId('draft-payment').replaceChildren(...Array.from(byId('payment-filter').options).map(option => new Option(option.text,option.value)));
-  byId('draft-status').replaceChildren(...Array.from(filter.options).map(option => new Option(option.text,option.value)));
-  byId('draft-officer').replaceChildren(new Option('Semua petugas',''),new Option('Pelanggan saya','mine'),...officers.map(name => new Option(name,name)));
+  // Available outcome labels depend on whether this is the historical report or the current queue.
+  const recordedOfficers = FollowupActivity.activity(customers, officers).ranking.map(item => item.name);
+  byId('draft-officer').replaceChildren(new Option('Semua petugas',''),new Option('Pelanggan saya','mine'),...recordedOfficers.map(name => new Option(name,name)));
   byId('draft-payment').value = byId('payment-filter').value;
-  byId('draft-status').value = filter.value;
+  fillDraftStatuses(filter.value);
   byId('draft-officer').value = ownerTab === 'mine' ? 'mine' : officerFilter;
   byId('draft-customer-status').value = customerStatusFilter;
   byId('draft-work').value = workTab;
   byId('filter-dialog').showModal();
 });
+function fillDraftStatuses(value = '') {
+  const cumulative = byId('draft-payment').value === 'cumulative';
+  const available = Array.from(filter.options).filter(option => cumulative
+    ? !option.value || FollowupActivity.historicalStatuses.includes(option.value)
+    : option.value !== FollowupActivity.activeAgain);
+  byId('draft-status').replaceChildren(...available.map(option => new Option(option.text,option.value)));
+  byId('draft-status').value = available.some(option => option.value === value) ? value : '';
+}
+byId('draft-payment').addEventListener('change', () => fillDraftStatuses(byId('draft-status').value));
 byId('close-filter').addEventListener('click', () => byId('filter-dialog').close());
 byId('reset-draft').addEventListener('click', () => {
   byId('draft-payment').value = 'active';
-  byId('draft-status').value = '';
+  fillDraftStatuses();
   byId('draft-officer').value = '';
   byId('draft-customer-status').value = '';
   byId('draft-work').value = 'all';
@@ -984,17 +1003,20 @@ byId('filter-form').addEventListener('submit', event => {
   ownerTab = selectedOfficer === 'mine' ? 'mine' : 'all';
   officerFilter = selectedOfficer === 'mine' ? '' : selectedOfficer;
   customerStatusFilter = byId('draft-customer-status').value;
-  // Match the payment scope to the selected customer status.
-  if (customerStatusFilter === 'AKTIF KEMBALI') byId('payment-filter').value = 'paid';
-  if (customerStatusFilter === 'FASUM') byId('payment-filter').value = 'fasum';
-  if (customerStatusFilter === 'PERANGKAT SUDAH DIAMBIL') byId('payment-filter').value = 'excluded';
+  // Match the payment scope to the selected customer status outside the cumulative report.
+  if (byId('payment-filter').value !== 'cumulative') {
+    if (customerStatusFilter === 'AKTIF KEMBALI') byId('payment-filter').value = 'paid';
+    if (customerStatusFilter === 'FASUM') byId('payment-filter').value = 'fasum';
+    if (customerStatusFilter === 'PERANGKAT SUDAH DIAMBIL') byId('payment-filter').value = 'excluded';
+  }
   workTab = byId('draft-work').value;
   page = 0;
   byId('filter-dialog').close();
   render();
 });
-function renderRace() {
-  const data = FollowupActivity.activity(customers, collectOfficers(officers, customers), byId('race-period').value);
+function renderRace(historical) {
+  const period = byId('race-period').value;
+  const data = period === 'all' && historical?.ranking ? historical : FollowupActivity.activity(customers, collectOfficers(officers, customers), period);
   byId('activity-total').textContent = data.total;
   const leader = data.ranking[0]?.count || 1;
   const nodes = data.ranking.map((item,index) => {

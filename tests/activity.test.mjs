@@ -122,3 +122,62 @@ test('historical detail matches ranking, separates paid and previous billing cyc
  assert.equal(snapshot.followedUp,1);
  assert.equal(FollowupActivity.historicalSummary([],[],now).total,0);
 });
+
+test('cumulative outcomes use the same unique team and officer credit units across repeated events and cycles',()=>{
+ const at='2026-12-07T01:00:00Z', later='2026-12-08T01:00:00Z', early='2026-11-01T01:00:00Z';
+ const reported=Billing.statuses[5], noAnswer=Billing.statuses[1], willing=Billing.statuses[2], thinking=Billing.statuses[4];
+ const records=[
+  // Shared customer: one team result, one result for each recorded officer, independent of assignment.
+  row('a',[event('a1','Siti',early,noAnswer),event('a2','Siti',at,willing),event('a3','Atika',later,thinking)],{status:thinking,officer:'Indah',paymentStatus:'Belum bayar'}),
+  // Self-report not yet verified.
+  row('b',[event('b1','Siti',at,reported)],{status:reported,paymentStatus:'Menunggu verifikasi'}),
+  // Confirmation takes precedence over the reported outcome of the followed cycle.
+  row('c',[event('c1','Siti',at,reported)],{status:reported,paymentStatus:'Sudah bayar'}),
+  // Historical paid cycle remains included even if the latest cycle is pending.
+  row('d-old',[event('d1','Atika',early,willing)],{customerId:'d',billingCycle:'1',status:willing,paymentStatus:'Sudah bayar'}),
+  row('d-new',[],{customerId:'d',billingCycle:'2',status:Billing.statuses[0],paymentStatus:'Belum bayar'}),
+  // A later valid follow-up supersedes an older confirmed cycle.
+  row('e-old',[event('e1','Siti',early,willing)],{customerId:'e',billingCycle:'1',status:willing,paymentStatus:'Sudah bayar'}),
+  row('e-new',[event('e2','Siti',later,noAnswer)],{customerId:'e',billingCycle:'2',status:noAnswer,paymentStatus:'Belum bayar'}),
+  // A same-cycle reopening is no longer a confirmed payment.
+  row('f',[event('f1','Atika',early,reported)],{status:reported,paymentStatus:'Menunggu verifikasi'}),
+  row('g',[],{paymentStatus:'Sudah bayar'}),
+  row('h',[event('h1','Siti',at,willing)],{billingType:'FASUM'}),
+  row('i',[event('i1','Siti',at,willing)],{customerStatus:'PERANGKAT SUDAH DIAMBIL'})
+ ];
+ const report=FollowupActivity.historicalSummary(records,['Siti','Atika','Indah'],now);
+ assert.deepEqual(report.ranking,FollowupActivity.activity(records,['Siti','Atika','Indah'],'all',now).ranking);
+ assert.equal(report.total,6);
+ assert.equal([...report.outcomes.values()].reduce((a,b)=>a+b,0),report.total);
+ assert.equal(report.outcomes.get('Aktif Kembali'),2);
+ assert.equal(report.outcomes.get(reported),2);
+ assert.equal(report.outcomes.get(thinking),1);
+ assert.equal(report.outcomes.get(noAnswer),1);
+ assert.equal(report.results.get('d').row.id,'d-old');
+ assert.equal(report.results.get('e').row.id,'e-new');
+ for(const item of report.ranking) {
+  const detail=report.officerDetails.get(item.name);
+  assert.equal([...detail.counts.values()].reduce((a,b)=>a+b,0),item.count);
+  assert.equal(detail.results.size,item.count);
+ }
+ assert.equal(report.officerDetails.get('Siti').counts.get(willing),1);
+ assert.equal(report.officerDetails.get('Siti').counts.get('Aktif Kembali'),1);
+ assert.equal(report.officerDetails.get('Atika').counts.get('Aktif Kembali'),1);
+ assert.equal(report.officerDetails.get('Indah').results.size,0);
+ assert.equal(report.ranking.reduce((n,item)=>n+item.count,0),7);
+ assert.deepEqual(FollowupActivity.historicalSummary(records.slice().reverse(),['Siti','Atika','Indah'],now).outcomes,report.outcomes);
+});
+
+test('a duplicate event copied to multiple billing cycles is credited on its original cycle regardless of row order',()=>{
+ const at='2026-12-07T01:00:00Z', e=event('copied','Siti',at,'Sudah bayar');
+ const first=row('original',[e],{customerId:'a',billingCycle:'1',paymentStatus:'Sudah bayar'});
+ const duplicate=row('copy',[e],{customerId:'a',billingCycle:'2',paymentStatus:'Menunggu verifikasi'});
+ for(const records of [[first,duplicate],[duplicate,first]]) {
+  const report=FollowupActivity.historicalSummary(records,['Siti'],now);
+  assert.equal(report.total,1);
+  assert.equal(report.ranking[0].count,1);
+  assert.equal(report.outcomes.get('Aktif Kembali'),1);
+  assert.equal(report.outcomes.get('Sudah bayar'),0);
+  assert.equal(report.results.get('a').row.id,'original');
+ }
+});

@@ -758,3 +758,11 @@ dialog[open]::backdrop { opacity:1; }
 .officer-cumulative {display:flex;justify-content:space-between;align-items:center;gap:8px;background:#edf3ff;color:#214ea9;border-radius:8px;padding:10px 12px;margin:10px 0;}
 .officer-cumulative span {font-size:.84rem;font-weight:650;}
 .officer-cumulative strong {font-size:1.25rem;font-weight:750;font-variant-numeric:tabular-nums;}
+
+/* Verified reactivation is a separate outcome, not a reported payment. */
+[data-tone="active-again"] { --tone:#0c684a; --tint:#def6e9; }
+.cumulative-result { margin:0; padding:8px 10px; border-radius:8px; background:var(--tint); color:var(--tone); font-size:.8rem; font-weight:650; }
+.history-breakdown > [data-tone="active-again"] dt,.history-breakdown > [data-tone="active-again"] dd,.officer-report [data-tone="active-again"] dt,.officer-report [data-tone="active-again"] dd { color:var(--tone); font-weight:750; }
+
+.officer-outcome-action {display:inline;min-height:0;padding:0;background:none;border:0;box-shadow:none;border-radius:2px;color:inherit;font:inherit;text-align:left;text-decoration:underline;text-underline-offset:2px;}
+.officer-outcome-action:disabled {opacity:1;text-decoration:none;color:inherit;}

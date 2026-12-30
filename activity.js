@@ -1,5 +1,7 @@
 /* Follow-up credit uses recorded work, independent of current assignment. */
 (function(root) {
+  const activeAgain = 'Aktif Kembali';
+  const historicalStatuses = [...Billing.statuses.slice(1), activeAgain];
   const dateFormatter = new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'});
   function dateKey(date) {
     return dateFormatter.format(date);
@@ -10,9 +12,29 @@
     const today = dateKey(now);
     const start = period === 'all' ? '' : period === 'month' ? today.slice(0,7) + '-01' : period === 'week'
       ? dateKey(new Date(Date.parse(today + 'T12:00:00+07:00') - 6 * 86400000)) : today;
-    const credits = new Map(names.map(name => [name,new Set()]));
-    const team = new Set();
-    const seen = new Set();
+    const credits = new Map(names.map(name => [name,new Map()]));
+    const team = new Map();
+    // A customer has one latest valid recorded result per officer and one for the team.
+    // Tie-break by billing cycle then event ID so input order cannot change the outcome.
+    function remember(map, row, event) {
+      const prior = map.get(row.customerId);
+      const at = Date.parse(event.at);
+      if (!prior || at > prior.at || (at === prior.at &&
+          (Number(row.billingCycle) > Number(prior.row.billingCycle) ||
+           (Number(row.billingCycle) === Number(prior.row.billingCycle) && String(event.id) > String(prior.event.id))))) {
+        map.set(row.customerId, {row,event,at});
+      }
+    }
+    const seen = new Map();
+    // If a backup/sync copied an event to another billing cycle, attribute it
+    // to the earliest recorded cycle, not whichever row happened to arrive first.
+    function original(a, b) {
+      const cycleA = Number(a.row.billingCycle), cycleB = Number(b.row.billingCycle);
+      if (Number.isFinite(cycleA) && Number.isFinite(cycleB) && cycleA !== cycleB) return cycleA < cycleB;
+      const timeA = Date.parse(a.event.at), timeB = Date.parse(b.event.at);
+      if (timeA !== timeB) return timeA < timeB;
+      return JSON.stringify([a.row.id,a.event.officer,a.event.status]) < JSON.stringify([b.row.id,b.event.officer,b.event.status]);
+    }
     for (const row of records) {
       if (!eligible.has(row.customerId)) continue;
       let events;
@@ -24,12 +46,14 @@
         const key = dateKey(new Date(event.at));
         if (key < start || key > today || Date.parse(event.at) > now.getTime()) continue;
         const id = row.customerId + ':' + event.id;
-        if (seen.has(id)) continue;
-        seen.add(id);
-        if (!credits.has(event.officer)) credits.set(event.officer,new Set());
-        credits.get(event.officer).add(row.customerId);
-        team.add(row.customerId);
+        const candidate = {row,event};
+        if (!seen.has(id) || original(candidate, seen.get(id))) seen.set(id,candidate);
       }
+    }
+    for (const {row,event} of seen.values()) {
+      if (!credits.has(event.officer)) credits.set(event.officer,new Map());
+      remember(credits.get(event.officer), row, event);
+      remember(team, row, event);
     }
     const ranking = [...credits].map(([name,ids]) => ({name,count:ids.size}))
       .sort((a,b) => b.count - a.count || a.name.localeCompare(b.name,'id'));
@@ -38,7 +62,7 @@
       if (index === 0 || ranking[index-1].count !== item.count) rank = index + 1;
       item.rank = item.count ? rank : 0;
     });
-    return {ranking,total:team.size,team};
+    return {ranking,total:team.size,team,credits};
   }
   function activity(records, names, period = 'all', now = new Date()) {
     const {ranking,total} = collectActivity(records,names,period,now);
@@ -47,16 +71,31 @@
   // The cumulative report deliberately uses the exact same credit ledger as the ranking.
   // Break the unique team total into disjoint cohorts based on the most recent billing cycle.
   function historicalSummary(records, names, now = new Date(), snapshot = summarizeBilling(records)) {
-    const {ranking,total,team} = collectActivity(records,names,'all',now);
+    const {ranking,total,team,credits} = collectActivity(records,names,'all',now);
     const paid = new Set(snapshot.paid.map(row => row.customerId));
     const activeFollowed = new Set(snapshot.active.filter(row => row.status !== Billing.statuses[0]).map(row => row.customerId));
     let current = 0, confirmed = 0, earlier = 0;
-    for (const id of team) {
+    for (const id of team.keys()) {
       if (paid.has(id)) confirmed++;
       else if (activeFollowed.has(id)) current++;
       else earlier++;
     }
-    return {ranking,total,current,confirmed,earlier};
+    // Never interpret a reported payment as confirmed; use the authoritative
+    // payment state of the billing cycle on which the follow-up was recorded.
+    // A later cycle without a follow-up does not erase the historical outcome.
+    function categorize(entries) {
+      const counts = new Map(historicalStatuses.map(status => [status,0]));
+      const results = new Map();
+      for (const [id,{row,event}] of entries) {
+        const status = Billing.customerStatus(row) === 'AKTIF KEMBALI' ? activeAgain : event.status;
+        counts.set(status,counts.get(status)+1);
+        results.set(id,{row,status});
+      }
+      return {counts,results};
+    }
+    const {counts:outcomes,results} = categorize(team);
+    const officerDetails = new Map([...credits].map(([name,entries]) => [name,categorize(entries)]));
+    return {ranking,total,current,confirmed,earlier,outcomes,results,officerDetails};
   }
   // Separate current collection work from completed payments and excluded customers.
   // Keep both views on the same latest-cycle snapshot, never on archived cycles.
@@ -113,5 +152,5 @@
     };
     return '\ufeff' + [['Petugas','Pelanggan ditindaklanjuti','Peringkat'], ...data.ranking.map(r => [r.name,r.count,r.rank || ''])].map(r => r.map(cell).join(',')).join('\r\n');
   }
-  root.FollowupActivity = {activity,historicalSummary,dateKey,summarizeBilling,workQueue,prioritize,csvActivity};
+  root.FollowupActivity = {activity,historicalSummary,historicalStatuses,activeAgain,dateKey,summarizeBilling,workQueue,prioritize,csvActivity};
 })(globalThis);
