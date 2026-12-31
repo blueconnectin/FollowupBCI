@@ -6,9 +6,10 @@
   function dateKey(date) {
     return dateFormatter.format(date);
   }
-  function collectActivity(records, names, period = 'all', now = new Date()) {
-    const latest = Billing.latest(records);
-    const eligible = new Set([...latest.values()].filter(Billing.isEligible).map(row => row.customerId));
+  function collectActivity(records, names, period = 'all', now = new Date(), eligibleRows = [...Billing.latest(records).values()].filter(Billing.isEligible)) {
+    const eligible = new Set(eligibleRows.map(row => row.customerId));
+    const currentTime = now.getTime();
+    let nextEventAt = Infinity;
     const today = dateKey(now);
     const start = period === 'all' ? '' : period === 'month' ? today.slice(0,7) + '-01' : period === 'week'
       ? dateKey(new Date(Date.parse(today + 'T12:00:00+07:00') - 6 * 86400000)) : today;
@@ -41,10 +42,15 @@
       try { events = JSON.parse(row.history || '[]'); } catch { continue; }
       if (!Array.isArray(events)) continue;
       for (const event of events) {
-        if (!event || !event.officer || !Billing.statuses.includes(event.status) || event.status === Billing.statuses[0] ||
-          !Number.isFinite(Date.parse(event.at))) continue;
-        const key = dateKey(new Date(event.at));
-        if (key < start || key > today || Date.parse(event.at) > now.getTime()) continue;
+        if (!event || !event.officer || !Billing.statuses.includes(event.status) || event.status === Billing.statuses[0]) continue;
+        const at = Date.parse(event.at);
+        if (!Number.isFinite(at)) continue;
+        if (at > currentTime) {
+          nextEventAt = Math.min(nextEventAt, at);
+          continue;
+        }
+        const key = dateKey(new Date(at));
+        if (key < start || key > today) continue;
         const id = row.customerId + ':' + event.id;
         const candidate = {row,event};
         if (!seen.has(id) || original(candidate, seen.get(id))) seen.set(id,candidate);
@@ -62,7 +68,7 @@
       if (index === 0 || ranking[index-1].count !== item.count) rank = index + 1;
       item.rank = item.count ? rank : 0;
     });
-    return {ranking,total:team.size,team,credits};
+    return {ranking,total:team.size,team,credits,nextEventAt};
   }
   function activity(records, names, period = 'all', now = new Date()) {
     const {ranking,total} = collectActivity(records,names,period,now);
@@ -71,7 +77,7 @@
   // The cumulative report deliberately uses the exact same credit ledger as the ranking.
   // Break the unique team total into disjoint cohorts based on the most recent billing cycle.
   function historicalSummary(records, names, now = new Date(), snapshot = summarizeBilling(records)) {
-    const {ranking,total,team,credits} = collectActivity(records,names,'all',now);
+    const {ranking,total,team,credits,nextEventAt} = collectActivity(records,names,'all',now,snapshot.eligible);
     const paid = new Set(snapshot.paid.map(row => row.customerId));
     const activeFollowed = new Set(snapshot.active.filter(row => row.status !== Billing.statuses[0]).map(row => row.customerId));
     let current = 0, confirmed = 0, earlier = 0;
@@ -95,12 +101,12 @@
     }
     const {counts:outcomes,results} = categorize(team);
     const officerDetails = new Map([...credits].map(([name,entries]) => [name,categorize(entries)]));
-    return {ranking,total,current,confirmed,earlier,outcomes,results,officerDetails};
+    return {ranking,total,current,confirmed,earlier,outcomes,results,officerDetails,nextEventAt};
   }
   // Separate current collection work from completed payments and excluded customers.
   // Keep both views on the same latest-cycle snapshot, never on archived cycles.
-  function summarizeBilling(records) {
-    const latest = [...Billing.latest(records).values()];
+  function summarizeBilling(records, index = Billing.latest(records)) {
+    const latest = [...index.values()];
     const eligible = latest.filter(Billing.isEligible);
     const paid = eligible.filter(row => row.paymentStatus === 'Sudah bayar');
     const active = eligible.filter(row => row.paymentStatus !== 'Sudah bayar');
@@ -126,8 +132,8 @@
       verify: current.filter(row => row.paymentStatus === 'Menunggu verifikasi').length
     };
   }
-  function prioritize(records, all, now = new Date()) {
-    const today = dateKey(now), current = Billing.latest(all);
+  function prioritize(records, all, now = new Date(), current = Billing.latest(all)) {
+    const today = dateKey(now);
     const rank = row => {
       if (!Billing.isEligible(row) || current.get(row.customerId)?.id !== row.id || row.paymentStatus === 'Sudah bayar') return 4;
       if (row.reminder && row.reminder < today) return 0;

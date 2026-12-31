@@ -17,14 +17,26 @@ const records=[
  row('9','Siklus lama Uji 9',{customerId:'SIM-1',billingCycle:'0',status:'Tidak ada respon/Jawaban',history:JSON.stringify([{id:'event-old-cycle',at:old,officer:'Petugas Uji B',status:'Tidak ada respon/Jawaban'}])}),
  row('10','Siklus lama Uji 10',{customerId:'SIM-7',billingCycle:'0',status:'Sudah bayar',paymentStatus:'Menunggu verifikasi',history:JSON.stringify([{id:'event-old-reported',at:old,officer:'Petugas Uji B',status:'Sudah bayar'}])})
 ];
+async function excelFixture() {
+ const {Workbook}=require('../exceljs.min.js');
+ const book=new Workbook(),sheet=book.addWorksheet('Simulasi');
+ sheet.addRow(['ID Pelanggan','Nama Pelanggan','Nomor Pelanggan','Billing ke-','Status Pelanggan']);
+ sheet.addRow(['SIM-1','Pelanggan Uji 1','081234567890','1','ISOLIR']);
+ return Buffer.from(await book.xlsx.writeBuffer());
+}
 const types={'.html':'text/html','.css':'text/css','.js':'text/javascript','.svg':'image/svg+xml','.png':'image/png','.webmanifest':'application/manifest+json'};
 (async()=>{const browser=await chromium.launch({headless:true,...(process.env.FOLLOWUP_CHROME?{executablePath:process.env.FOLLOWUP_CHROME}:{})});try{
  for(const width of [360,390,768,1024,1440]){
   const page=await browser.newPage({viewport:{width,height:950}}),errors=[];
+  let excelRequests=0, failExcelOnce=width===390;
   page.on('pageerror',e=>errors.push(e.message));
   await page.addInitScript(records=>localStorage.setItem('starlite-follow-up-v1',JSON.stringify({version:1,customers:records,officers:['Petugas Uji A','Petugas Uji B'],activeOfficer:'Petugas Uji A'})),records);
   await page.route('**/*',route=>{
    const u=new URL(route.request().url());if(u.origin!==base)return route.abort();
+   if(u.pathname==='/exceljs.min.js') {
+    excelRequests++;
+    if(failExcelOnce) { failExcelOnce=false; return route.fulfill({status:503,body:''}); }
+   }
    const f=path.join('.',u.pathname==='/'?'index.html':u.pathname.slice(1));
    if(!fs.existsSync(f)||!fs.statSync(f).isFile())return route.fulfill({status:404,body:''});
    let data=fs.readFileSync(f);
@@ -34,6 +46,7 @@ const types={'.html':'text/html','.css':'text/css','.js':'text/javascript','.svg
   });
   await page.goto(base);await page.locator('.customer-name').first().waitFor();
   assert.equal(await page.locator('.customer-name').first().innerText(),'Pelanggan Uji 2');
+  assert.equal(excelRequests,0,'Excel parser must not delay page opening');
   const check=async()=>assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+2),false,'Overflow '+width);
   const capture=async name=>{if(process.env.FOLLOWUP_UI_DIR&&[390,768,1440].includes(width)){fs.mkdirSync(process.env.FOLLOWUP_UI_DIR,{recursive:true});await page.screenshot({path:path.join(process.env.FOLLOWUP_UI_DIR,width+'-'+name+'.png'),animations:'disabled'});}};
   await check();await capture('customers');
@@ -127,6 +140,49 @@ const types={'.html':'text/html','.css':'text/css','.js':'text/javascript','.svg
   assert(await page.locator('#backup').isVisible());
   const backupColor=await page.locator('#backup').evaluate(el=>getComputedStyle(el).color);
   assert.notEqual(backupColor,'rgb(255, 255, 255)','Backup label must remain visible on white');
+  if(width===390) {
+   // The first library request can fail on a weak connection. Retry through the
+   // actual file input, then open a real synthetic workbook's preview.
+   const file={name:'simulasi.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:await excelFixture()};
+   await page.locator('#import').setInputFiles(file);
+   await page.locator('#notice').filter({hasText:'Pembaca Excel belum dapat dimuat'}).waitFor();
+   assert.equal(excelRequests,1);
+   assert(await page.locator('#import').isEnabled());
+   await page.locator('#import').setInputFiles(file);
+   await page.locator('#import-preview[open]').waitFor();
+   assert.match(await page.locator('#import-preview-text').innerText(),/simulasi.xlsx · 1 pelanggan/);
+   assert.equal(excelRequests,2);
+   assert(await page.locator('#confirm-import').isDisabled());
+   await page.locator('#cancel-import').click();
+   await page.locator('#import').setInputFiles(file);
+   await page.locator('#import-preview[open]').waitFor();
+   assert.equal(excelRequests,2,'Reuse successfully loaded library');
+   await page.locator('#cancel-import').click();
+
+   // Verify that cached derived results invalidate on edits, clock changes,
+   // newly eligible historical events and a WIB day boundary.
+   const checkCache=await page.evaluate(seed=>{
+    const originalCustomers=customers,originalOfficers=officers;
+    try {
+     const eventTime='2026-12-08T16:55:00Z';
+     const before=new Date('2026-12-08T16:50:00Z');
+     const later=new Date(eventTime);
+     const boundary=new Date('2026-12-08T17:00:00Z');
+     customers=[{...seed,reminder:'2026-12-08',history:JSON.stringify([{id:'future',at:eventTime,officer:'Petugas Uji A',status:'Bersedia lanjut'}])}];
+     officers=['Petugas Uji A'];
+     const first=reportData(before).historical;
+     const reused=reportData(new Date('2026-12-08T16:51:00Z')).historical===first;
+     const newlyEligible=reportData(later).historical;
+     const reversed=reportData(before).historical;
+     const queueBefore=reportData(later).queue.overdue;
+     const queueAfter=reportData(boundary).queue.overdue;
+     customers=[{...customers[0],paymentStatus:'Sudah bayar'}];
+     const paid=reportData(boundary).historical.outcomes.get(FollowupActivity.activeAgain);
+     return [reused,first.total,newlyEligible.total,reversed.total,queueBefore,queueAfter,paid];
+    } finally { customers=originalCustomers; officers=originalOfficers; render(); }
+   },records[0]);
+   assert.deepEqual(checkCache,[true,0,1,0,0,1,1]);
+  }
   // Exercise the complete-list safeguard and prevent stale local imports; no real server calls.
   await page.evaluate(async row=>{const {customerId,billingCycle,name,phone,area,address,customerStatus,internetStart,internetEnd,isolationDate,isolationDays,billingType}=row;await previewDailyImport([{customerId,billingCycle,name,phone,area,address,customerStatus,internetStart,internetEnd,isolationDate,isolationDays,billingType}],'simulasi.xlsx');},records[0]);
   assert(await page.locator('#confirm-import').isDisabled());await page.locator('#import-complete').check();assert(await page.locator('#confirm-import').isEnabled());await page.locator('#cancel-import').click();

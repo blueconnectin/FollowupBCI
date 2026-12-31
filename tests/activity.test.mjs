@@ -181,3 +181,29 @@ test('a duplicate event copied to multiple billing cycles is credited on its ori
   assert.equal(report.results.get('a').row.id,'original');
  }
 });
+
+test('cumulative summary reports the next valid future event for cache invalidation',()=>{
+ const next='2026-12-08T08:00:00Z';
+ const records=[
+  row('first',[event('a','Siti','2026-12-08T07:00:00Z','Belum di follow up'),event('b','Siti',next)]),
+  row('excluded',[event('c','Siti','2026-12-08T06:01:00Z')],{billingType:'FASUM'})
+ ];
+ const before=FollowupActivity.historicalSummary(records,['Siti'],now);
+ assert.equal(before.total,0);
+ assert.equal(before.nextEventAt,Date.parse(next));
+ const after=FollowupActivity.historicalSummary(records,['Siti'],new Date(next));
+ assert.equal(after.total,1);
+ assert.equal(after.nextEventAt,Infinity);
+});
+
+test('a precomputed full priority order preserves filtered priority and tie order',()=>{
+ const records=[
+  row('a',[],{status:Billing.statuses[0],isolationDays:'20'}),
+  row('b',[],{status:Billing.statuses[0],isolationDays:'20'}),
+  row('c',[],{status:Billing.statuses[2],reminder:'2026-12-07'}),
+  row('d',[],{paymentStatus:'Sudah bayar'}),
+  row('e',[],{status:Billing.statuses[2],reminder:'2026-12-07'})
+ ];
+ const index=Billing.latest(records), filter=row=>row.id!=='b';
+ assert.deepEqual(FollowupActivity.prioritize(records,records,now,index).filter(filter),FollowupActivity.prioritize(records.filter(filter),records,now));
+});

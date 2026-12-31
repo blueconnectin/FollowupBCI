@@ -31,6 +31,7 @@ const fixture={version:1,officers:['Petugas Gateway'],activeOfficer:'Petugas Gat
  const browser=await chromium.launch({headless:true,...(process.env.FOLLOWUP_CHROME?{executablePath:process.env.FOLLOWUP_CHROME}:{})});
  try{
   for(const width of [390,768,1024]){
+  seen.clear();
   const page=await browser.newPage({viewport:{width,height:950}}),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   await page.addInitScript(f=>localStorage.setItem('bci-mobile-followup-v1',JSON.stringify(f)),fixture);
@@ -44,7 +45,10 @@ const fixture={version:1,officers:['Petugas Gateway'],activeOfficer:'Petugas Gat
   await page.goto(origin+'/followup/');await page.locator('.customer-name').first().waitFor();
   assert.equal(await page.locator('.customer-name').first().innerText(),'Tagihan Gateway');
   assert.equal(await page.locator('link[href="style.css?v=30"]').count(),1);
-  assert.equal(await page.locator('script[src="app.js?v=40"]').count(),1);
+  assert.equal(await page.locator('script[src="app.js?v=41"]').count(),1);
+  assert(!seen.has('exceljs.min.js'),'Excel parser must not load on the portal entry point');
+  assert(await page.evaluate(async()=>Boolean((await loadExcel()).Workbook)));
+  assert(seen.has('exceljs.min.js'),'Excel parser must load through the portal gateway');
   await page.locator('[data-view="summary"]').click();
   assert.equal(await page.locator('#summary-total .tile strong').innerText(),'1');
   assert.equal(await page.locator('#summary .tile[data-filter="Aktif Kembali"] strong').innerText(),'1');
