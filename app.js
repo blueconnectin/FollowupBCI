@@ -32,6 +32,8 @@ let noticeTimer;
 let indexedCustomers = null;
 let latestBillingIndex = new Map();
 let cumulativeResultsByRow = new Map();
+let analysisCache = null;
+let excelLoader = null;
 
 function notify(message) {
   const notice = byId('notice');
@@ -108,8 +110,32 @@ function persist(next, message, names = officers, active = activeOfficer) {
   return true;
 }
 
+// Daily Excel import is the only feature that needs this large library.
+function loadExcel() {
+  if (globalThis.ExcelJS?.Workbook) return Promise.resolve(globalThis.ExcelJS);
+  if (!excelLoader) {
+    excelLoader = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = 'exceljs.min.js';
+      script.async = true;
+      const failed = () => {
+        script.remove();
+        reject(new Error('Pembaca Excel belum dapat dimuat. Periksa koneksi dan coba lagi.'));
+      };
+      script.onerror = failed;
+      script.onload = () => globalThis.ExcelJS?.Workbook ? resolve(globalThis.ExcelJS) : failed();
+      document.head.append(script);
+    }).catch(error => {
+      excelLoader = null;
+      throw error;
+    });
+  }
+  return excelLoader;
+}
+
 async function readExcel(buffer) {
-  const workbook = new ExcelJS.Workbook();
+  const library = await loadExcel();
+  const workbook = new library.Workbook();
   await workbook.xlsx.load(buffer);
   const sheet = workbook.worksheets[0];
   if (!sheet) throw new Error('Excel tidak berisi lembar data.');
@@ -413,35 +439,63 @@ function makeCard(customer, phoneCounts) {
   return card;
 }
 
+// State updates replace the customer/officer arrays. Search, filters and pagination
+// reuse the same derived data until a replacement, a WIB day change, or a future
+// history event becomes eligible. A backward clock adjustment invalidates it too.
+function reportData(now = new Date()) {
+  const today = FollowupActivity.dateKey(now);
+  const time = now.getTime();
+  if (!analysisCache || analysisCache.records !== customers || analysisCache.officers !== officers) {
+    const index = billingIndex();
+    const phoneCounts = new Map();
+    for (const c of customers) {
+      const phone = normalizePhone(c.phone);
+      if (phone) phoneCounts.set(phone, (phoneCounts.get(phone) || 0) + 1);
+    }
+    analysisCache = {
+      records: customers, officers, names: collectOfficers(officers, customers), phoneCounts,
+      index, snapshot: FollowupActivity.summarizeBilling(customers, index)
+    };
+  }
+  const cache = analysisCache;
+  if (cache.today !== today) {
+    cache.today = today;
+    cache.queue = FollowupActivity.workQueue(customers, now, cache.snapshot);
+    cache.priority = null;
+    cache.historical = null;
+  }
+  if (!cache.historical || time < cache.reportAt || time >= cache.historical.nextEventAt) {
+    cache.historical = FollowupActivity.historicalSummary(customers, cache.names, now, cache.snapshot);
+    cache.reportAt = time;
+    cache.periodReports = new Map();
+  }
+  return cache;
+}
+
 function render() {
   if (byId('customer-detail').open) renderDetail();
   const query = search.value.trim().toLowerCase();
   const selected = filter.value;
-  const phoneCounts = new Map();
-  for (const c of customers) {
-    const phone = normalizePhone(c.phone);
-    if (phone) phoneCounts.set(phone, (phoneCounts.get(phone) || 0) + 1);
-  }
-  const snapshot = FollowupActivity.summarizeBilling(customers);
   const now = new Date();
-  const historical = FollowupActivity.historicalSummary(customers, collectOfficers(officers, customers), now, snapshot);
+  const data = reportData(now);
+  const {phoneCounts, snapshot, historical, queue, today} = data;
   const cumulativeScope = byId('payment-filter').value === 'cumulative';
   const selectedActor = ownerTab === 'mine' ? activeOfficer : officerFilter;
   const historicalResults = selectedActor ? historical.officerDetails.get(selectedActor)?.results : historical.results;
   cumulativeResultsByRow = cumulativeScope
     ? new Map([...(historicalResults || new Map()).values()].map(result => [result.row.id,result]))
     : new Map();
-  const queue = FollowupActivity.workQueue(customers, now, snapshot);
   byId('stat-followup').textContent = queue.pending;
   byId('stat-due').textContent = queue.due;
   byId('stat-overdue').textContent = queue.overdue + ' terlewat';
   byId('stat-verify').textContent = queue.verify;
-  let visible = customers.filter(c => matchesPayment(c) && matchesExtraFilters(c) &&
-    (ownerTab !== 'mine' || Boolean(activeOfficer && (cumulativeScope || c.officer === activeOfficer))) && matchesWork(c) &&
+  const sorted = byId('customer-sort').value === 'priority';
+  if (sorted && !data.priority) data.priority = FollowupActivity.prioritize(customers, customers, now, data.index);
+  const visible = (sorted ? data.priority : customers).filter(c => matchesPayment(c) && matchesExtraFilters(c) &&
+    (ownerTab !== 'mine' || Boolean(activeOfficer && (cumulativeScope || c.officer === activeOfficer))) && matchesWork(c, today) &&
     (!selected || (cumulativeScope ? cumulativeResultsByRow.get(c.id)?.status === selected : c.status === selected)) &&
     [c.name, c.phone, c.customerId || '', c.address ?? '', c.area, normalizePhone(c.phone)].some(value => value.toLowerCase().includes(query))
   );
-  if (byId('customer-sort').value === 'priority') visible = FollowupActivity.prioritize(visible, customers);
   renderFilterIndicator();
   byId('address-hint').hidden = true;
   renderSummary(snapshot,historical);
@@ -632,14 +686,14 @@ initSync();
 function todayKey() {
   return FollowupActivity.dateKey(new Date());
 }
-function dueToday(customer) {
-  return Boolean(customer.reminder && customer.reminder <= todayKey() &&
+function dueToday(customer, today = todayKey()) {
+  return Boolean(customer.reminder && customer.reminder <= today &&
     actionable(customer));
 }
-function matchesWork(customer) {
-  if (workTab === 'today') return actionable(customer) && customer.reminder === todayKey();
-  if (workTab === 'overdue') return actionable(customer) && Boolean(customer.reminder && customer.reminder < todayKey());
-  if (workTab === 'due') return dueToday(customer);
+function matchesWork(customer, today = todayKey()) {
+  if (workTab === 'today') return actionable(customer) && customer.reminder === today;
+  if (workTab === 'overdue') return actionable(customer) && Boolean(customer.reminder && customer.reminder < today);
+  if (workTab === 'due') return dueToday(customer,today);
   return workTab !== 'pending' || (actionable(customer) && customer.status === statuses[0]);
 }
 function showView(view) {
@@ -820,7 +874,7 @@ document.querySelectorAll('[data-work-stat]').forEach(button => button.addEventL
   jumpToCustomers();
 }));
 
-function renderOfficerSummary(historical = FollowupActivity.historicalSummary(customers, collectOfficers(officers, customers))) {
+function renderOfficerSummary(historical = reportData().historical) {
   byId('officer-history-total').textContent = historical.total.toLocaleString('id-ID');
   byId('officer-history-outcomes').replaceChildren(...[...historical.outcomes].map(([status,value]) => {
     const group = document.createElement('div');
@@ -1128,7 +1182,18 @@ byId('filter-form').addEventListener('submit', event => {
 });
 function renderRace(historical) {
   const period = byId('race-period').value;
-  const data = period === 'all' && historical?.ranking ? historical : FollowupActivity.activity(customers, collectOfficers(officers, customers), period);
+  let data = historical;
+  if (period !== 'all' || !data?.ranking) {
+    const now = new Date();
+    const cached = reportData(now);
+    if (period === 'all') data = cached.historical;
+    else {
+      if (!cached.periodReports.has(period)) {
+        cached.periodReports.set(period, FollowupActivity.activity(customers, cached.names, period, now));
+      }
+      data = cached.periodReports.get(period);
+    }
+  }
   byId('activity-total').textContent = data.total;
   const leader = data.ranking[0]?.count || 1;
   const nodes = data.ranking.map((item,index) => {
